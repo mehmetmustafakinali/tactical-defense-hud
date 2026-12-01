@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AEGIS-7 // Taktiksel Savunma Komuta Merkezi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#010403;
+  --panel:rgba(4,16,11,.72);
+  --panel-2:rgba(6,24,16,.85);
+  --line:rgba(0,255,150,.16);
+  --line-2:rgba(0,255,150,.4);
+  --g:#00ff96;
+  --g-soft:rgba(0,255,150,.12);
+  --cyan:#00e1ff;
+  --y:#ffd60a;
+  --o:#ff8a1f;
+  --r:#ff1f4b;
+  --txt:#d8ffe9;
+  --txt-2:#7fb79a;
+  --txt-3:#3f6b55;
+  --accent:var(--g);
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --ease-in-out:cubic-bezier(.77,0,.175,1);
+  --f-display:'Orbitron','Rajdhani',sans-serif;
+  --f-ui:'Rajdhani','Segoe UI',sans-serif;
+  --f-mono:'Share Tech Mono','Consolas',monospace;
+}
+body.lvl-1{--accent:var(--y)}
+body.lvl-2{--accent:var(--o)}
+body.lvl-3{--accent:var(--r)}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--f-ui);overflow-x:hidden;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+
+/* ---------- ATMOSFER KATMANLARI ---------- */
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.bg-hex{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66zm0 32L0 82V66l28 16 28-16v16L28 98z' fill='none' stroke='%2300ff96' stroke-opacity='.05' stroke-width='1'/%3E%3C/svg%3E");}
+.bg-glow{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(1200px 700px at 50% 45%,rgba(0,255,150,.07),transparent 60%),radial-gradient(900px 500px at 50% 120%,rgba(0,225,255,.06),transparent 70%);
+  transition:background 400ms ease}
+body.lvl-3 .bg-glow{background:radial-gradient(1200px 700px at 50% 45%,rgba(255,31,75,.12),transparent 60%),radial-gradient(900px 500px at 50% 120%,rgba(255,31,75,.08),transparent 70%)}
+.scanlines{position:fixed;inset:0;z-index:60;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.scanbeam{position:fixed;left:0;right:0;height:140px;top:-140px;z-index:61;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(0,255,150,.035),transparent);animation:beam 7s linear infinite}
+@keyframes beam{to{transform:translateY(calc(100vh + 140px))}}
+.vignette{position:fixed;inset:0;z-index:55;pointer-events:none;box-shadow:inset 0 0 220px rgba(0,0,0,.85)}
+.crit-frame{position:fixed;inset:0;z-index:56;pointer-events:none;opacity:0;
+  box-shadow:inset 0 0 160px rgba(255,31,75,.75),inset 0 0 40px rgba(255,31,75,.9);border:3px solid var(--r);transition:opacity 160ms var(--ease-out)}
+body.lvl-3 .crit-frame{animation:critPulse 520ms var(--ease-in-out) infinite alternate}
+@keyframes critPulse{from{opacity:.25}to{opacity:1}}
+.flash{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.9),rgba(255,31,75,.5) 40%,transparent 75%)}
+.flash.go{animation:flash 380ms var(--ease-out)}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+.app.shake{animation:shake 320ms var(--ease-out)}
+@keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-3px,2px)}80%{transform:translate(2px,-1px)}}
+
+/* ---------- BOOT EKRANI ---------- */
+#boot{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;
+  transition:opacity 500ms var(--ease-out),transform 500ms var(--ease-out),filter 500ms var(--ease-out)}
+#boot.hide{opacity:0;transform:scale(1.04);filter:blur(6px);pointer-events:none}
+.boot-inner{width:min(720px,90vw);font-family:var(--f-mono);color:var(--g)}
+.boot-logo{font-family:var(--f-display);font-weight:900;font-size:clamp(42px,7vw,84px);letter-spacing:.18em;text-align:center;
+  color:transparent;-webkit-text-stroke:1px var(--g);text-shadow:0 0 30px rgba(0,255,150,.45);position:relative}
+.boot-logo span{color:var(--g);-webkit-text-stroke:0}
+.boot-sub{text-align:center;color:var(--txt-2);letter-spacing:.4em;font-size:12px;margin:6px 0 28px}
+.boot-lines{min-height:210px;font-size:13px;line-height:1.75}
+.boot-lines div{opacity:0;transform:translateY(4px);animation:bootLine 220ms var(--ease-out) forwards}
+.boot-lines .ok{color:var(--g)} .boot-lines .dim{color:var(--txt-3)}
+@keyframes bootLine{to{opacity:1;transform:none}}
+.boot-bar{height:3px;background:rgba(0,255,150,.12);margin:18px 0 26px;overflow:hidden}
+.boot-bar i{display:block;height:100%;width:100%;background:var(--g);box-shadow:0 0 12px var(--g);transform:scaleX(0);transform-origin:left;transition:transform 1900ms cubic-bezier(.4,.1,.2,1)}
+.boot-enter{display:block;margin:0 auto;padding:16px 38px;font-family:var(--f-display);font-weight:700;letter-spacing:.3em;font-size:14px;
+  background:rgba(0,255,150,.08);border:1px solid var(--g);color:var(--g);cursor:pointer;opacity:0;transform:translateY(6px);
+  transition:opacity 300ms var(--ease-out),transform 300ms var(--ease-out),background-color 160ms ease,box-shadow 160ms ease;
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.boot-enter.ready{opacity:1;transform:none}
+.boot-enter:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.boot-enter:hover{background:rgba(0,255,150,.2);box-shadow:0 0 30px rgba(0,255,150,.35)}}
+.boot-hint{text-align:center;font-size:11px;color:var(--txt-3);margin-top:12px;letter-spacing:.2em}
+
+/* ---------- ANA DÜZEN ---------- */
+.app{position:relative;z-index:2;display:grid;grid-template-rows:auto auto 1fr;gap:10px;padding:12px 14px 14px;min-height:100vh;max-width:1920px;margin:0 auto}
+
+/* Başlık */
+.hdr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:20px;padding:10px 18px;
+  background:linear-gradient(90deg,rgba(0,255,150,.08),rgba(0,0,0,.2) 40%,rgba(0,0,0,.2) 60%,rgba(0,255,150,.06));
+  border:1px solid var(--line);position:relative;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px))}
+.hdr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);transition:background 300ms ease}
+.brand{display:flex;align-items:center;gap:14px}
+.emblem{width:52px;height:52px;flex:none}
+.emblem .spin{transform-origin:50% 50%;animation:spin 8s linear infinite}
+.emblem .spin2{transform-origin:50% 50%;animation:spin 4s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand h1{font-family:var(--f-display);font-weight:900;font-size:26px;letter-spacing:.22em;line-height:1;position:relative;color:var(--txt);text-shadow:0 0 18px rgba(0,255,150,.35)}
+.brand h1 b{color:var(--accent);transition:color 300ms ease}
+.glitch{position:relative}
+.glitch::before,.glitch::after{content:attr(data-text);position:absolute;inset:0;opacity:0;pointer-events:none}
+body.lvl-3 .glitch::before{opacity:.8;color:var(--cyan);animation:gl1 900ms steps(2) infinite;clip-path:inset(0 0 55% 0)}
+body.lvl-3 .glitch::after{opacity:.8;color:var(--r);animation:gl2 700ms steps(2) infinite;clip-path:inset(50% 0 0 0)}
+@keyframes gl1{0%{transform:translate(0)}50%{transform:translate(-3px,1px)}100%{transform:translate(2px,-1px)}}
+@keyframes gl2{0%{transform:translate(0)}50%{transform:translate(3px,-1px)}100%{transform:translate(-2px,1px)}}
+.brand small{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.24em;color:var(--txt-2);margin-top:6px}
+
+.defcon{display:flex;flex-direction:column;align-items:center;gap:6px}
+.defcon-label{font-family:var(--f-mono);font-size:10px;letter-spacing:.35em;color:var(--txt-2)}
+.defcon-bar{display:flex;gap:5px}
+.defcon-bar span{width:58px;height:22px;display:grid;place-items:center;font-family:var(--f-display);font-size:10px;font-weight:700;letter-spacing:.1em;
+  border:1px solid rgba(255,255,255,.08);color:var(--txt-3);background:rgba(255,255,255,.02);transform:skewX(-18deg);
+  transition:background-color 180ms var(--ease-out),color 180ms var(--ease-out),box-shadow 180ms var(--ease-out),border-color 180ms var(--ease-out)}
+.defcon-bar span em{transform:skewX(18deg);font-style:normal}
+.defcon-bar span.on[data-l="0"]{background:var(--g);color:#001a0d;box-shadow:0 0 16px rgba(0,255,150,.6);border-color:var(--g)}
+.defcon-bar span.on[data-l="1"]{background:var(--y);color:#1a1400;box-shadow:0 0 16px rgba(255,214,10,.6);border-color:var(--y)}
+.defcon-bar span.on[data-l="2"]{background:var(--o);color:#1a0900;box-shadow:0 0 16px rgba(255,138,31,.6);border-color:var(--o)}
+.defcon-bar span.on[data-l="3"]{background:var(--r);color:#fff;box-shadow:0 0 22px rgba(255,31,75,.85);border-color:var(--r)}
+
+.hdr-right{display:flex;align-items:center;gap:16px}
+.clock{text-align:right}
+.clock .t{font-family:var(--f-display);font-size:28px;font-weight:700;letter-spacing:.08em;line-height:1;color:var(--txt);text-shadow:0 0 14px rgba(0,255,150,.35)}
+.clock .d{font-family:var(--f-mono);font-size:10px;letter-spacing:.2em;color:var(--txt-2);margin-top:4px}
+.conn{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);background:rgba(0,0,0,.35);font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;white-space:nowrap}
+.conn i{width:9px;height:9px;border-radius:50%;background:var(--o);box-shadow:0 0 10px var(--o)}
+.conn.ok i{background:var(--g);box-shadow:0 0 10px var(--g);animation:blink 1.6s ease infinite}
+.conn.sim i{background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:blink 1.2s ease infinite}
+@keyframes blink{50%{opacity:.35}}
+.icon-btn{width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--line-2);background:rgba(0,255,150,.06);cursor:pointer;font-size:18px;
+  transition:transform 140ms var(--ease-out),background-color 160ms ease}
+.icon-btn:active{transform:scale(.94)}
+@media (hover:hover) and (pointer:fine){.icon-btn:hover{background:rgba(0,255,150,.16)}}
+
+/* Kayan bant / tehdit şeridi */
+.strip{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:stretch;border:1px solid var(--line);background:rgba(0,0,0,.45);overflow:hidden;height:40px}
+.strip-tag{display:flex;align-items:center;gap:10px;padding:0 18px;font-family:var(--f-display);font-weight:900;font-size:13px;letter-spacing:.2em;
+  background:var(--accent);color:#001a0d;transition:background-color 200ms ease,color 200ms ease;
+  clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);padding-right:30px}
+body.lvl-3 .strip-tag{color:#fff}
+.strip-msg{display:flex;align-items:center;overflow:hidden;position:relative}
+.marquee{display:flex;gap:60px;white-space:nowrap;font-family:var(--f-mono);font-size:12px;letter-spacing:.18em;color:var(--txt-2);animation:marq 38s linear infinite;padding-left:20px}
+@keyframes marq{to{transform:translateX(-50%)}}
+.marquee b{color:var(--accent);font-weight:400}
+.strip-alert{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--f-display);font-weight:900;letter-spacing:.3em;font-size:15px;
+  opacity:0;transition:opacity 180ms var(--ease-out);color:var(--accent);background:rgba(0,0,0,.75)}
+body.lvl-1 .strip-alert,body.lvl-2 .strip-alert,body.lvl-3 .strip-alert{opacity:1}
+body.lvl-3 .strip-alert{color:#fff;background:repeating-linear-gradient(-45deg,rgba(255,31,75,.85) 0 18px,rgba(60,0,10,.9) 18px 36px);background-size:51px 51px;animation:hazard 900ms linear infinite;text-shadow:0 0 10px #000,0 0 2px #000}
+@keyframes hazard{to{background-position:51px 0}}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr) 370px;gap:10px;min-height:0}
+@media (max-width:1380px){.grid{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+
+/* Panel */
+.panel{position:relative;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.panel::before{content:"";position:absolute;top:0;left:0;width:60px;height:2px;background:var(--accent);box-shadow:0 0 10px var(--accent);transition:background-color 300ms ease}
+.panel::after{content:"";position:absolute;right:0;bottom:0;width:60px;height:2px;background:var(--accent);opacity:.5;transition:background-color 300ms ease}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+.ph h2{font-family:var(--f-display);font-size:11px;font-weight:700;letter-spacing:.24em;color:var(--txt);display:flex;align-items:center;gap:8px}
+.ph h2::before{content:"";width:6px;height:6px;background:var(--accent);box-shadow:0 0 8px var(--accent);transform:rotate(45deg)}
+.ph span{font-family:var(--f-mono);font-size:10px;color:var(--txt-3);letter-spacing:.16em}
+.pb{padding:12px 14px 14px}
+
+/* Göstergeler */
+.gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gauge{position:relative;display:flex;flex-direction:column;align-items:center}
+.gauge svg{width:100%;max-width:100px;aspect-ratio:1;overflow:visible}
+.gauge .track{fill:none;stroke:rgba(0,255,150,.1);stroke-width:6}
+.gauge .ticks{fill:none;stroke:rgba(0,255,150,.25);stroke-width:2;stroke-dasharray:1 6.3}
+.gauge .val{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:butt;filter:drop-shadow(0 0 6px var(--accent));transition:stroke-dashoffset 140ms linear,stroke 300ms ease}
+.gauge .num{position:absolute;top:34%;left:0;right:0;text-align:center;font-family:var(--f-display);font-weight:700;font-size:20px;line-height:1}
+.gauge .unit{display:block;font-family:var(--f-mono);font-size:9px;color:var(--txt-2);letter-spacing:.2em;margin-top:4px}
+.gauge label{font-family:var(--f-mono);font-size:10px;letter-spacing:.18em;color:var(--txt-2);margin-top:-6px}
+
+/* Kule görünümü */
+#turretCanvas{width:100%;height:150px;display:block}
+
+/* Kontroller */
+.ctl{display:flex;flex-direction:column;gap:12px}
+.ctl-row{display:flex;flex-direction:column;gap:6px}
+.ctl-label{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:10px;letter-spacing:.18em;color:var(--txt-2)}
+.ctl-label b{color:var(--accent);font-weight:400}
+
+.fire{position:relative;width:100%;height:74px;cursor:pointer;border:none;background:transparent;isolation:isolate;
+  transition:transform 140ms var(--ease-out)}
+.fire:active{transform:scale(.97)}
+.fire .bg{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(255,31,75,.28),rgba(120,0,20,.35));border:1.5px solid var(--r);
+  clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%,0 50%);transition:background 160ms ease,box-shadow 160ms ease}
+.fire .stripes{position:absolute;inset:0;z-index:-1;opacity:.25;background:repeating-linear-gradient(-45deg,transparent 0 10px,rgba(255,31,75,.6) 10px 20px);
+  clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%,0 50%)}
+.fire .lbl{display:flex;flex-direction:column;align-items:center;gap:2px}
+.fire .lbl strong{font-family:var(--f-display);font-weight:900;font-size:17px;letter-spacing:.24em;color:#ffd0d8;text-shadow:0 0 14px rgba(255,31,75,.9)}
+.fire .lbl small{font-family:var(--f-mono);font-size:10px;letter-spacing:.24em;color:rgba(255,200,210,.6)}
+@media (hover:hover) and (pointer:fine){.fire:hover .bg{background:linear-gradient(180deg,rgba(255,31,75,.5),rgba(160,0,30,.5))}.fire:hover .lbl strong{color:#fff}}
+.fire.firing .bg{background:var(--r)}
+.fire.firing .lbl strong{color:#fff}
+
+.seg{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);border:1px solid var(--line-2);background:rgba(0,0,0,.35);padding:3px}
+.seg .ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--n));background:var(--accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%,transparent);
+  transform:translateX(calc(100% * var(--i,0)));transition:transform 220ms var(--ease-out),background-color 300ms ease}
+.seg button{position:relative;z-index:1;border:none;background:transparent;cursor:pointer;padding:9px 4px;font-family:var(--f-display);font-weight:700;font-size:10.5px;letter-spacing:.14em;color:var(--txt-2);
+  transition:color 180ms ease,transform 140ms var(--ease-out)}
+.seg button:active{transform:scale(.96)}
+.seg button.on{color:#001a0d}
+body.lvl-3 .seg button.on{color:#fff}
+
+.pan{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:stretch}
+.tbtn{border:1px solid var(--line-2);background:rgba(0,255,150,.06);cursor:pointer;padding:11px 8px;font-family:var(--f-display);font-weight:700;font-size:11px;letter-spacing:.14em;
+  transition:transform 140ms var(--ease-out),background-color 160ms ease,border-color 160ms ease}
+.tbtn:active{transform:scale(.97);background:rgba(0,255,150,.22)}
+@media (hover:hover) and (pointer:fine){.tbtn:hover{background:rgba(0,255,150,.15);border-color:var(--g)}}
+.pan-readout{display:grid;place-items:center;min-width:76px;font-family:var(--f-display);font-weight:700;font-size:18px;border:1px solid var(--line);background:rgba(0,0,0,.35)}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:linear-gradient(90deg,var(--r) 0%,var(--r) var(--p,33%),rgba(255,31,75,.15) var(--p,33%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;margin-top:-8px;background:#fff;border:2px solid var(--r);box-shadow:0 0 12px var(--r);transition:transform 120ms var(--ease-out)}
+input[type=range]:active::-webkit-slider-thumb{transform:scaleY(1.15)}
+input[type=range]::-moz-range-track{height:6px;background:rgba(255,31,75,.2)}
+input[type=range]::-moz-range-progress{height:6px;background:var(--r)}
+input[type=range]::-moz-range-thumb{width:12px;height:20px;background:#fff;border:2px solid var(--r);border-radius:0}
+
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);background:rgba(0,0,0,.3);cursor:pointer;
+  transition:border-color 160ms ease,background-color 160ms ease}
+.sw:active{transform:scale(.99)}
+.sw b{display:block;font-family:var(--f-display);font-size:11px;letter-spacing:.16em}
+.sw small{font-family:var(--f-mono);font-size:10px;color:var(--txt-2)}
+.sw .tr{width:48px;height:24px;border:1px solid var(--line-2);position:relative;flex:none;transition:background-color 160ms ease,border-color 160ms ease}
+.sw .th{position:absolute;top:3px;left:3px;width:16px;height:16px;background:var(--txt-3);transition:transform 200ms var(--ease-out),background-color 160ms ease}
+.sw.on{border-color:var(--cyan);background:rgba(0,225,255,.07)}
+.sw.on .tr{border-color:var(--cyan);background:rgba(0,225,255,.18)}
+.sw.on .th{transform:translateX(24px);background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+
+.keys{display:flex;flex-wrap:wrap;gap:10px;font-family:var(--f-mono);font-size:10px;color:var(--txt-3)}
+kbd{font-family:var(--f-mono);padding:1px 6px;border:1px solid var(--line-2);color:var(--g);background:rgba(0,255,150,.06)}
+
+/* Radar */
+.radar-panel{flex:1;display:flex;flex-direction:column;min-height:540px}
+.radar-wrap{position:relative;flex:1;min-height:440px}
+#radar{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud-corner{position:absolute;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;color:var(--txt-2);pointer-events:none;line-height:1.6}
+.hud-corner b{display:block;font-family:var(--f-display);font-size:22px;letter-spacing:.06em;color:var(--txt);font-weight:700}
+.hud-tl{top:14px;left:18px}.hud-tr{top:14px;right:18px;text-align:right}
+.hud-bl{bottom:12px;left:18px}.hud-br{bottom:12px;right:18px;text-align:right}
+.lock-overlay{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) scale(.96);pointer-events:none;text-align:center;opacity:0;
+  transition:opacity 160ms var(--ease-out),transform 220ms var(--ease-out)}
+body.lvl-3 .lock-overlay{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.lock-overlay .big{font-family:var(--f-display);font-weight:900;font-size:clamp(22px,3vw,38px);letter-spacing:.22em;color:#fff;
+  text-shadow:0 0 20px var(--r),0 0 40px var(--r);animation:lockBlink 480ms steps(2) infinite}
+.lock-overlay .sm{font-family:var(--f-mono);font-size:12px;letter-spacing:.4em;color:#ffb3c1;margin-top:6px}
+@keyframes lockBlink{50%{opacity:.55}}
+
+.scope-wrap{border-top:1px solid var(--line);position:relative;height:130px}
+#scope{width:100%;height:100%;display:block}
+.scope-label{position:absolute;top:8px;left:14px;font-family:var(--f-mono);font-size:10px;letter-spacing:.2em;color:var(--txt-3);pointer-events:none}
+
+/* Tehdit kartı */
+.threat{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center}
+.threat-ring{position:relative;width:110px;height:110px}
+.threat-ring svg{width:100%;height:100%;overflow:visible}
+.threat-ring .r1{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:4 6;transform-origin:50% 50%;animation:spin 10s linear infinite;transition:stroke 300ms ease}
+.threat-ring .r2{fill:none;stroke:var(--accent);stroke-width:4;stroke-dasharray:60 30;opacity:.8;transform-origin:50% 50%;animation:spin 3.5s linear infinite reverse;transition:stroke 300ms ease}
+body.lvl-3 .threat-ring .r2{animation-duration:1s}
+.threat-ring .core{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.threat-ring .core b{font-family:var(--f-display);font-weight:900;font-size:30px;line-height:1;color:var(--accent);text-shadow:0 0 16px var(--accent);transition:color 300ms ease}
+.threat-ring .core small{display:block;font-family:var(--f-mono);font-size:9px;letter-spacing:.2em;color:var(--txt-2);margin-top:2px}
+.threat-info .lvl{font-family:var(--f-mono);font-size:10px;letter-spacing:.3em;color:var(--txt-2)}
+.threat-info .msg{font-family:var(--f-display);font-weight:900;font-size:16px;letter-spacing:.08em;line-height:1.25;color:var(--accent);margin:6px 0 8px;transition:color 300ms ease}
+.threat-info .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-family:var(--f-mono);font-size:11px;color:var(--txt-2)}
+.threat-info .meta span b{color:var(--txt);font-weight:400}
+
+/* Temas listesi */
+.contacts{display:flex;flex-direction:column;gap:5px;min-height:120px}
+.contact{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:7px 10px;border:1px solid var(--line);background:rgba(0,0,0,.3);
+  font-family:var(--f-mono);font-size:11px;border-left:3px solid var(--c,var(--g));animation:cIn 220ms var(--ease-out)}
+@keyframes cIn{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+.contact .id{font-family:var(--f-display);font-weight:700;font-size:11px;color:var(--c,var(--g));letter-spacing:.1em}
+.contact .bar{height:4px;background:rgba(255,255,255,.06);position:relative;overflow:hidden}
+.contact .bar i{position:absolute;inset:0;background:var(--c,var(--g));transform-origin:left;box-shadow:0 0 8px var(--c)}
+.contact .dir{color:var(--txt-2);font-size:10px}
+.contact .d{color:var(--txt);min-width:52px;text-align:right}
+.empty{font-family:var(--f-mono);font-size:11px;color:var(--txt-3);letter-spacing:.16em;text-align:center;padding:26px 0;border:1px dashed var(--line)}
+
+/* İstatistik */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stat{padding:8px;border:1px solid var(--line);background:rgba(0,0,0,.3);text-align:center}
+.stat b{display:block;font-family:var(--f-display);font-size:18px;font-weight:700}
+.stat small{font-family:var(--f-mono);font-size:9px;letter-spacing:.14em;color:var(--txt-2)}
+
+/* Log */
+.log-panel{flex:1;display:flex;flex-direction:column;min-height:260px}
+.log{flex:1;overflow-y:auto;padding:10px 12px;font-family:var(--f-mono);font-size:11.5px;line-height:1.5;display:flex;flex-direction:column;gap:3px;max-height:380px;
+  mask-image:linear-gradient(180deg,#000 85%,transparent)}
+.log::-webkit-scrollbar{width:4px}.log::-webkit-scrollbar-thumb{background:var(--line-2)}
+.le{padding:3px 0 3px 8px;border-left:2px solid var(--g);color:#b8f5d2;animation:lIn 180ms var(--ease-out)}
+@keyframes lIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.le time{color:var(--txt-3);margin-right:6px}
+.le.warn{border-color:var(--y);color:#ffe98a}
+.le.danger{border-color:var(--o);color:#ffc591}
+.le.critical{border-color:var(--r);color:#ffb8c4;background:linear-gradient(90deg,rgba(255,31,75,.14),transparent)}
+.le.cmd{border-color:var(--cyan);color:#9df0ff}
+.mini-btn{border:1px solid var(--line-2);background:transparent;font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;color:var(--txt-2);padding:3px 8px;cursor:pointer;transition:transform 140ms var(--ease-out),color 160ms ease}
+.mini-btn:active{transform:scale(.95)}
+@media (hover:hover) and (pointer:fine){.mini-btn:hover{color:var(--g)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .scanbeam{display:none}
+}
+</style>
+</head>
+<body class="lvl-0">
+
+<!-- ================= BOOT ================= -->
+<div id="boot">
+  <div class="boot-inner">
+    <div class="boot-logo">AEGIS<span>-7</span></div>
+    <div class="boot-sub">OTONOM SAVUNMA &amp; RADAR KOMUTA SİSTEMİ</div>
+    <div class="boot-lines" id="bootLines"></div>
+    <div class="boot-bar"><i id="bootBar"></i></div>
+    <button class="boot-enter" id="bootEnter" type="button">▶ KOMUTA MERKEZİNE GİR</button>
+    <div class="boot-hint">ENTER İLE GİRİŞ // SES SİSTEMİ BU ADIMDA ETKİNLEŞİR</div>
+  </div>
+</div>
+
+<!-- ================= ATMOSFER ================= -->
+<canvas id="bgCanvas"></canvas>
+<div class="bg-hex"></div>
+<div class="bg-glow"></div>
+<div class="vignette"></div>
+<div class="crit-frame"></div>
+<div class="flash" id="flash"></div>
+<div class="scanlines"></div>
+<div class="scanbeam"></div>
+
+<div class="app" id="app">
+  <!-- ================= HEADER ================= -->
+  <header class="hdr">
+    <div class="brand">
+      <svg class="emblem" viewBox="0 0 52 52">
+        <circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-opacity=".25" style="color:var(--accent)"/>
+        <g class="spin"><circle cx="26" cy="26" r="20" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="20 11"/></g>
+        <g class="spin2"><circle cx="26" cy="26" r="13" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity=".7"/></g>
+        <circle cx="26" cy="26" r="4" fill="var(--accent)"/>
+      </svg>
+      <div>
+        <h1 class="glitch" data-text="AEGIS-7 KOMUTA">AEGIS<b>-7</b> KOMUTA</h1>
+        <small>TAKTİKSEL SAVUNMA HUD // SEKTÖR 000°–180°</small>
+      </div>
+    </div>
+
+    <div class="defcon">
+      <div class="defcon-label">TEHDİT SEVİYESİ</div>
+      <div class="defcon-bar" id="defcon">
+        <span data-l="0" class="on"><em>TEMİZ</em></span>
+        <span data-l="1"><em>SARI</em></span>
+        <span data-l="2"><em>TURUNCU</em></span>
+        <span data-l="3"><em>KRİTİK</em></span>
+      </div>
+    </div>
+
+    <div class="hdr-right">
+      <div class="conn" id="conn"><i></i><span id="connText">COM7 // BEKLENİYOR</span></div>
+      <div class="clock"><div class="t" id="clock">00:00:00</div><div class="d" id="uptime">GÖREV SÜRESİ 00:00:00</div></div>
+      <button class="icon-btn" id="audioBtn" type="button" title="Ses Aç / Kapat">🔊</button>
+    </div>
+  </header>
+
+  <!-- ================= STRIP ================= -->
+  <div class="strip">
+    <div class="strip-tag" id="stripTag">● SEKTÖR TEMİZ</div>
+    <div class="strip-msg">
+      <div class="marquee" id="marquee"></div>
+      <div class="strip-alert" id="stripAlert"></div>
+    </div>
+  </div>
+
+  <!-- ================= GRID ================= -->
+  <main class="grid">
+    <!-- SOL -->
+    <div class="col">
+      <section class="panel">
+        <div class="ph"><h2>KULE TELEMETRİSİ</h2><span id="portBadge">COM7 @ 9600</span></div>
+        <div class="pb">
+          <div class="gauges">
+            <div class="gauge">
+              <svg viewBox="0 0 100 100"><g transform="rotate(135 50 50)">
+                <circle class="track" cx="50" cy="50" r="42" stroke-dasharray="197.9 263.9"/>
+                <circle class="val" id="gDist" cx="50" cy="50" r="42" stroke-dasharray="197.9 263.9" stroke-dashoffset="197.9"/>
+              </g><circle class="ticks" cx="50" cy="50" r="33"/></svg>
+              <div class="num"><span id="nDist">100</span><span class="unit">CM</span></div>
+              <label>MESAFE</label>
+            </div>
+            <div class="gauge">
+              <svg viewBox="0 0 100 100"><g transform="rotate(135 50 50)">
+                <circle class="track" cx="50" cy="50" r="42" stroke-dasharray="197.9 263.9"/>
+                <circle class="val" id="gPan" cx="50" cy="50" r="42" stroke-dasharray="197.9 263.9" stroke-dashoffset="98.9"/>
+              </g><circle class="ticks" cx="50" cy="50" r="33"/></svg>
+              <div class="num"><span id="nPan">090</span><span class="unit">PAN °</span></div>
+              <label>STEP</label>
+            </div>
+            <div class="gauge">
+              <svg viewBox="0 0 100 100"><g transform="rotate(135 50 50)">
+                <circle class="track" cx="50" cy="50" r="42" stroke-dasharray="197.9 263.9"/>
+                <circle class="val" id="gTilt" cx="50" cy="50" r="42" stroke-dasharray="197.9 263.9" stroke-dashoffset="164.9"/>
+              </g><circle class="ticks" cx="50" cy="50" r="33"/></svg>
+              <div class="num"><span id="nTilt">030</span><span class="unit">TILT °</span></div>
+              <label>SERVO</label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>KULE GÖRÜNÜMÜ</h2><span>ÜST // YAN</span></div>
+        <div class="pb" style="padding-top:6px;padding-bottom:8px"><canvas id="turretCanvas"></canvas></div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>SİLAH KONTROL</h2><span id="modeBadge">AUTO</span></div>
+        <div class="pb ctl">
+          <button class="fire" id="btnFire" type="button">
+            <span class="bg"></span><span class="stripes"></span>
+            <span class="lbl"><strong>KİLİTLEN // ATEŞ</strong><small>SPACE // FIRE KOMUTU</small></span>
+          </button>
+
+          <div class="ctl-row">
+            <div class="ctl-label"><span>OPERASYON MODU</span><b>PIN 2 / SERİ</b></div>
+            <div class="seg" id="segMode" style="--n:2">
+              <span class="ind"></span>
+              <button type="button" data-v="AUTO" class="on">OTOMATİK</button>
+              <button type="button" data-v="MANUAL">MANUEL</button>
+            </div>
+          </div>
+
+          <div class="ctl-row">
+            <div class="ctl-label"><span>MANUEL KULE DÖNÜŞÜ</span><b>← →</b></div>
+            <div class="pan">
+              <button class="tbtn" id="btnLeft" type="button">◄ SOL</button>
+              <div class="pan-readout" id="panReadout">090°</div>
+              <button class="tbtn" id="btnRight" type="button">SAĞ ►</button>
+            </div>
+          </div>
+
+          <div class="ctl-row">
+            <div class="ctl-label"><span>TARAMA HIZI</span><b id="speedLbl">NORMAL</b></div>
+            <div class="seg" id="segSpeed" style="--n:3">
+              <span class="ind" style="--i:1"></span>
+              <button type="button" data-v="SLOW">YAVAŞ</button>
+              <button type="button" data-v="NORMAL" class="on">NORMAL</button>
+              <button type="button" data-v="FAST">HIZLI</button>
+            </div>
+          </div>
+
+          <div class="ctl-row">
+            <div class="ctl-label"><span>KRİTİK ALARM MESAFESİ</span><b id="alarmLbl" style="color:var(--r)">20 CM</b></div>
+            <input type="range" id="alarmSlider" min="10" max="40" step="1" value="20" />
+          </div>
+
+          <div class="sw" id="simSw" role="switch" aria-checked="false" tabindex="0">
+            <div><b>SİMÜLASYON MODU</b><small>Arduino olmadan sahte hedef üret</small></div>
+            <div class="tr"><div class="th"></div></div>
+          </div>
+
+          <div class="keys"><span><kbd>SPACE</kbd> ateş</span><span><kbd>M</kbd> mod</span><span><kbd>←</kbd><kbd>→</kbd> kule</span><span><kbd>S</kbd> simülasyon</span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ORTA -->
+    <div class="col">
+      <section class="panel radar-panel">
+        <div class="ph"><h2>POLAR SONAR RADARI</h2><span id="radarBadge">MENZİL 80 CM // AFTERGLOW</span></div>
+        <div class="radar-wrap">
+          <canvas id="radar"></canvas>
+          <div class="hud-corner hud-tl">SEKTÖR<b id="hudAngle">090°</b>YÖN <span id="hudDir">►</span></div>
+          <div class="hud-corner hud-tr">MENZİL<b id="hudDist">100 CM</b><span id="hudZone">GÜVENLİ BÖLGE</span></div>
+          <div class="hud-corner hud-bl">VERİ AKIŞI <span id="hudRate">0</span> PKT/S</div>
+          <div class="hud-corner hud-br">NAMLU <span id="hudTilt">30°</span> // <span id="hudMode">AUTO</span></div>
+          <div class="lock-overlay"><div class="big" id="lockBig">HEDEF KİLİTLENDİ</div><div class="sm" id="lockSm">SİREN UYARISI // OTONOM ATEŞE HAZIRLANIYOR</div></div>
+        </div>
+        <div class="scope-wrap"><canvas id="scope"></canvas><div class="scope-label">MESAFE OSİLOSKOBU // SON 15 SN</div></div>
+      </section>
+    </div>
+
+    <!-- SAĞ -->
+    <div class="col">
+      <section class="panel">
+        <div class="ph"><h2>TEHDİT ANALİZİ</h2><span id="threatTime">--:--:--</span></div>
+        <div class="pb">
+          <div class="threat">
+            <div class="threat-ring">
+              <svg viewBox="0 0 110 110"><circle class="r1" cx="55" cy="55" r="52"/><circle class="r2" cx="55" cy="55" r="44"/></svg>
+              <div class="core"><div><b id="tLvl">0</b><small>SEVİYE</small></div></div>
+            </div>
+            <div class="threat-info">
+              <div class="lvl" id="tTag">DURUM // GÜVENLİ</div>
+              <div class="msg" id="tMsg">SEKTÖR TEMİZ</div>
+              <div class="meta">
+                <span>MESAFE <b id="tDist">---</b></span>
+                <span>AÇI <b id="tAng">---</b></span>
+                <span>EŞİK <b id="tThr">20 CM</b></span>
+                <span>SERVO <b id="tSrv">30°</b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="ph"><h2>TAKİP EDİLEN TEMASLAR</h2><span id="contactCount">0 AKTİF</span></div>
+        <div class="pb">
+          <div class="contacts" id="contacts"><div class="empty">TEMAS YOK // TARAMA SÜRÜYOR</div></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="pb">
+          <div class="stats">
+            <div class="stat"><b id="sDet">0</b><small>TESPİT</small></div>
+            <div class="stat"><b id="sCrit">0</b><small>KRİTİK</small></div>
+            <div class="stat"><b id="sFire">0</b><small>ATEŞ</small></div>
+            <div class="stat"><b id="sMin">--</b><small>EN YAKIN</small></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel log-panel">
+        <div class="ph"><h2>TAKTİKSEL GÜNLÜK</h2><button class="mini-btn" id="btnClear" type="button">TEMİZLE</button></div>
+        <div class="log" id="log"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const pad = (n, l = 3) => String(Math.round(n)).padStart(l, "0");
+const nowStr = () => new Date().toTimeString().slice(0, 8);
+const COLORS = { 0: "#00ff96", 1: "#ffd60a", 2: "#ff8a1f", 3: "#ff1f4b" };
+const RGB = { 0: "0,255,150", 1: "255,214,10", 2: "255,138,31", 3: "255,31,75" };
+
+/* =====================================================================
+   SES MOTORU (Web Audio API)
+   ===================================================================== */
+const sound = {
+  ctx: null, master: null, on: true, lastPing: 0, lastAlarm: 0,
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      const c = this.ctx;
+      this.master = c.createGain();
+      this.master.gain.value = 0.9;
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.ratio.value = 6;
+      this.master.connect(comp); comp.connect(c.destination);
+      // Ortak hangar yankısı (tüm efektler buraya gönderilir)
+      const len = Math.floor(c.sampleRate * 2.2), ir = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+      }
+      const conv = c.createConvolver(); conv.buffer = ir;
+      this.revIn = c.createGain(); this.revIn.gain.value = 0.35;
+      this.revIn.connect(conv); conv.connect(this.master);
+      // Gürültü tamponları (beyaz + kahverengi)
+      const n = c.sampleRate * 3;
+      this.white = c.createBuffer(1, n, c.sampleRate);
+      const w = this.white.getChannelData(0);
+      for (let i = 0; i < n; i++) w[i] = Math.random() * 2 - 1;
+      this.brown = c.createBuffer(1, n, c.sampleRate);
+      const b = this.brown.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+  },
+  tone({ type = "sine", f1, f2, dur, vol = 0.08, delay = 0, attack = 0.01 }) {
+    if (!this.on || !this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, vol = 0.2, freq = 1200) {
+    if (!this.on || !this.ctx) return;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = this.ctx.createBufferSource(); s.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq;
+    const g = this.ctx.createGain(); g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start();
+  },
+  ping(dist) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (t - this.lastPing < 0.9) return;
+    this.lastPing = t;
+    const f = dist <= 50 ? 1400 + (50 - dist) * 14 : 1050;
+    this.tone({ f1: f, f2: f * 0.7, dur: 0.6, vol: 0.06, attack: 0.005 });
+    this.tone({ f1: f * 2, f2: f * 1.4, dur: 0.25, vol: 0.015, attack: 0.005 });
+  },
+  /* ---------- SÜREKLİ SİREN MOTORU ----------
+     Seviye 1: yavaş "wail" (uzun yükselip alçalan uyarı)
+     Seviye 2: hızlanan wail (hava saldırısı sireni)
+     Seviye 3: hızlı "yelp" + askeri klakson darbeleri (muharebe alarmı) */
+  siren: null, sirenLevel: 0, lastSirenCall: 0, hornTimer: null,
+  buildSiren() {
+    const c = this.ctx;
+    const out = c.createGain(); out.gain.value = 0;
+    out.connect(this.master); out.connect(this.revIn);
+    // Megafon distorsiyonu
+    const shaper = c.createWaveShaper(), n = 1024, k = 22, curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i * 2) / n - 1; curve[i] = ((1 + k) * x) / (1 + k * Math.abs(x)); }
+    shaper.curve = curve; shaper.oversample = "4x";
+    const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 260;
+    const horn = c.createBiquadFilter(); horn.type = "peaking"; horn.frequency.value = 1400; horn.Q.value = 1.2; horn.gain.value = 7;
+    const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3000; lp.Q.value = 0.8;
+    const pre = c.createGain(); pre.gain.value = 0.45;
+    const o1 = c.createOscillator(); o1.type = "sawtooth";
+    const o2 = c.createOscillator(); o2.type = "square"; o2.detune.value = 12;
+    const o3 = c.createOscillator(); o3.type = "sawtooth";
+    const g3 = c.createGain(); g3.gain.value = 0.55;
+    const lfo = c.createOscillator(); lfo.type = "sine"; lfo.frequency.value = 0.5;
+    const depth = c.createGain(); depth.gain.value = 0;
+    const depth3 = c.createGain(); depth3.gain.value = 0;
+    lfo.connect(depth); depth.connect(o1.frequency); depth.connect(o2.frequency);
+    lfo.connect(depth3); depth3.connect(o3.frequency);
+    o1.connect(pre); o2.connect(pre); o3.connect(g3); g3.connect(pre);
+    pre.connect(shaper); shaper.connect(hp); hp.connect(horn); horn.connect(lp); lp.connect(out);
+    [o1, o2, o3, lfo].forEach((o) => o.start());
+    this.siren = { out, o1, o2, o3, lfo, depth, depth3, lp };
+  },
+  setSiren(level) {
+    if (!this.ctx) return;
+    if (!this.siren) this.buildSiren();
+    const s = this.siren, t = this.ctx.currentTime;
+    const P = {
+      1: { type: "sine", base: 760, dep: 220, rate: 0.35, vol: 0.06, lp: 2200 },
+      2: { type: "sine", base: 900, dep: 420, rate: 0.9, vol: 0.1, lp: 3200 },
+      3: { type: "sawtooth", base: 1150, dep: 520, rate: 5.5, vol: 0.16, lp: 5000 },
+    }[level];
+    s.out.gain.setTargetAtTime(P && this.on ? P.vol : 0, t, P ? 0.05 : 0.25);
+    if (P && level !== this.sirenLevel) {
+      s.lfo.type = P.type;
+      s.lfo.frequency.setTargetAtTime(P.rate, t, 0.05);
+      s.o1.frequency.setTargetAtTime(P.base, t, 0.08);
+      s.o2.frequency.setTargetAtTime(P.base, t, 0.08);
+      s.o3.frequency.setTargetAtTime(P.base / 2, t, 0.08);
+      s.depth.gain.setTargetAtTime(P.dep, t, 0.08);
+      s.depth3.gain.setTargetAtTime(P.dep / 2, t, 0.08);
+      s.lp.frequency.setTargetAtTime(P.lp, t, 0.1);
+    }
+    if (level === 3 && this.sirenLevel !== 3) this.klaxon();
+    this.sirenLevel = level;
+    if (level === 3 && !this.hornTimer) this.hornTimer = setInterval(() => this.horn(), 1300);
+    else if (level !== 3 && this.hornTimer) { clearInterval(this.hornTimer); this.hornTimer = null; }
+  },
+  horn() {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.1, t + 0.02);
+    g.gain.setValueAtTime(0.1, t + 0.34);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
+    const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1900;
+    [233, 294, 349].forEach((f) => {
+      const o = c.createOscillator(); o.type = "sawtooth";
+      o.frequency.setValueAtTime(f * 0.9, t); o.frequency.linearRampToValueAtTime(f, t + 0.07);
+      o.connect(lp); o.start(t); o.stop(t + 0.5);
+    });
+    lp.connect(g); g.connect(this.master);
+  },
+  klaxon() {
+    for (let i = 0; i < 3; i++) this.tone({ type: "square", f1: 1900, f2: 1250, dur: 0.09, vol: 0.09, delay: i * 0.11 });
+    setTimeout(() => this.horn(), 360);
+  },
+  alarm(level) {
+    if (!this.ctx) return;
+    this.lastSirenCall = performance.now();
+    this.setSiren(level);
+  },
+  /* ---------- FÜZE & PATLAMA SES MOTORU ---------- */
+  route(node, pan = 0, wet = 1) {
+    let n = node;
+    if (this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = pan; n.connect(p); n = p; }
+    n.connect(this.master);
+    if (wet > 0) { const g = this.ctx.createGain(); g.gain.value = wet; n.connect(g); g.connect(this.revIn); }
+  },
+  src(buf, t, dur) {
+    const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+    s.start(t, Math.random() * 2); s.stop(t + dur); return s;
+  },
+  missile(flight, pan = 0) {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime, total = flight + 0.35;
+    // 1) Fırlatma darbesi (tüpten çıkış "thump")
+    const th = c.createOscillator(), thg = c.createGain();
+    th.type = "sine"; th.frequency.setValueAtTime(110, t); th.frequency.exponentialRampToValueAtTime(32, t + 0.3);
+    thg.gain.setValueAtTime(0.0001, t); thg.gain.exponentialRampToValueAtTime(0.7, t + 0.008); thg.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    th.connect(thg); this.route(thg, 0, 0.6); th.start(t); th.stop(t + 0.4);
+    // 2) Ateşleme çatlaması
+    const ig = this.src(this.white, t, 0.2), igf = c.createBiquadFilter(), igg = c.createGain();
+    igf.type = "highpass"; igf.frequency.value = 900;
+    igg.gain.setValueAtTime(0.5, t); igg.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    ig.connect(igf); igf.connect(igg); this.route(igg, 0, 0.8);
+    // 3) Roket motoru hışırtısı — doppler ile uzaklaşır ve hedef yönüne kayar
+    const bn = this.src(this.white, t, total), bp = c.createBiquadFilter(), bg = c.createGain();
+    bp.type = "bandpass"; bp.Q.value = 0.8;
+    bp.frequency.setValueAtTime(700, t); bp.frequency.exponentialRampToValueAtTime(2800, t + 0.15); bp.frequency.exponentialRampToValueAtTime(900, t + total);
+    bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.55, t + 0.06); bg.gain.setValueAtTime(0.55, t + 0.25); bg.gain.exponentialRampToValueAtTime(0.0001, t + total);
+    bn.connect(bp); bp.connect(bg);
+    if (c.createStereoPanner) {
+      const pn = c.createStereoPanner(); pn.pan.setValueAtTime(0, t); pn.pan.linearRampToValueAtTime(pan, t + flight);
+      bg.connect(pn); pn.connect(this.master);
+      const wg = c.createGain(); wg.gain.value = 0.7; pn.connect(wg); wg.connect(this.revIn);
+    } else this.route(bg, 0, 0.7);
+    // 4) Motor gürlemesi (alçak frekans)
+    const rb = this.src(this.brown, t, total), rl = c.createBiquadFilter(), rg = c.createGain();
+    rl.type = "lowpass"; rl.frequency.value = 220;
+    rg.gain.setValueAtTime(0.0001, t); rg.gain.exponentialRampToValueAtTime(0.9, t + 0.03); rg.gain.exponentialRampToValueAtTime(0.0001, t + total);
+    rb.connect(rl); rl.connect(rg); this.route(rg, pan * 0.5, 0.3);
+    // 5) Roket ıslığı (doppler düşüşü)
+    const wh = c.createOscillator(), wf = c.createBiquadFilter(), whg = c.createGain();
+    wh.type = "sawtooth"; wh.frequency.setValueAtTime(2100, t); wh.frequency.exponentialRampToValueAtTime(950, t + total);
+    wf.type = "bandpass"; wf.frequency.value = 1600; wf.Q.value = 3;
+    whg.gain.setValueAtTime(0.0001, t); whg.gain.exponentialRampToValueAtTime(0.045, t + 0.12); whg.gain.exponentialRampToValueAtTime(0.0001, t + total);
+    wh.connect(wf); wf.connect(whg); this.route(whg, pan * 0.7, 0.5); wh.start(t); wh.stop(t + total + 0.05);
+  },
+  explosion(delay, pan = 0) {
+    if (!this.on || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay;
+    // 1) Çarpma çatlaması
+    const cr = this.src(this.white, t, 0.12), crf = c.createBiquadFilter(), crg = c.createGain();
+    crf.type = "bandpass"; crf.frequency.value = 1800; crf.Q.value = 0.6;
+    crg.gain.setValueAtTime(0.0001, t); crg.gain.exponentialRampToValueAtTime(0.9, t + 0.004); crg.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    cr.connect(crf); crf.connect(crg); this.route(crg, pan, 1);
+    // 2) Alt frekans şok dalgası (göğüste hissedilen "BOOM")
+    const sub = c.createOscillator(), sg = c.createGain();
+    sub.type = "sine"; sub.frequency.setValueAtTime(95, t); sub.frequency.exponentialRampToValueAtTime(24, t + 1.0);
+    sg.gain.setValueAtTime(0.0001, t); sg.gain.exponentialRampToValueAtTime(1.0, t + 0.01); sg.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+    sub.connect(sg); this.route(sg, 0, 0.4); sub.start(t); sub.stop(t + 1.3);
+    // 3) Patlama gövdesi — gürleyip uzaklaşan alev topu
+    const body = this.src(this.brown, t, 2.6), bl = c.createBiquadFilter(), bg = c.createGain();
+    bl.type = "lowpass"; bl.Q.value = 0.5;
+    bl.frequency.setValueAtTime(4000, t); bl.frequency.exponentialRampToValueAtTime(140, t + 2.0);
+    bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(1.4, t + 0.006); bg.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    body.connect(bl); bl.connect(bg); this.route(bg, pan, 1.2);
+    // 4) Enkaz çatırtısı (düşen parçalar)
+    const ck = this.src(this.white, t, 1.6), ckf = c.createBiquadFilter(), ckg = c.createGain();
+    ckf.type = "highpass"; ckf.frequency.value = 2200;
+    ckg.gain.setValueAtTime(0.0001, t);
+    const times = Array.from({ length: 30 }, () => 0.06 + Math.random() * 1.3).sort((a, b) => a - b);
+    for (const dt of times) {
+      const tt = t + dt, v = 0.22 * (1 - dt / 1.45);
+      ckg.gain.setValueAtTime(0.0001, tt); ckg.gain.linearRampToValueAtTime(v, tt + 0.004); ckg.gain.exponentialRampToValueAtTime(0.0001, tt + 0.035);
+    }
+    ck.connect(ckf); ckf.connect(ckg); this.route(ckg, pan, 0.8);
+  },
+  confirm() {
+    if (!this.ctx) return;
+    this.tone({ f1: 988, dur: 0.12, vol: 0.06 });
+    this.tone({ f1: 1319, dur: 0.18, vol: 0.06, delay: 0.13 });
+    this.tone({ f1: 1760, dur: 0.3, vol: 0.05, delay: 0.3 });
+  },
+  click() { if (this.ctx) this.tone({ type: "square", f1: 2400, dur: 0.025, vol: 0.02, attack: 0.001 }); },
+  contact() {
+    if (!this.ctx) return;
+    this.tone({ f1: 1700, dur: 0.07, vol: 0.05 });
+    this.tone({ f1: 2200, dur: 0.09, vol: 0.05, delay: 0.09 });
+  },
+  boot() {
+    if (!this.ctx) return;
+    this.tone({ type: "sawtooth", f1: 80, f2: 900, dur: 0.9, vol: 0.06, attack: 0.05 });
+    this.tone({ f1: 1320, dur: 0.25, vol: 0.06, delay: 0.85 });
+    this.tone({ f1: 1760, dur: 0.4, vol: 0.06, delay: 1.0 });
+  },
+};
+
+/* =====================================================================
+   DURUM
+   ===================================================================== */
+const state = {
+  angle: 90, dispAngle: 90, lastPaintAngle: 90, dir: 1,
+  distance: 100, mode: "AUTO", servo: 30, dispServo: 30, level: 0,
+  alarmDist: 20, scanSpeed: "NORMAL",
+  connected: false, sim: false, port: "COM7", ws: false,
+  blips: [], tracks: [], trackSeq: 0, history: [], shots: [],
+  lock: null, lockStart: 0,
+  pkts: 0, rate: 0,
+  stats: { det: 0, crit: 0, fire: 0, min: null },
+  startTime: Date.now(), prevLevel: 0,
+  // Otonom angajman
+  threatSeenAt: 0, lastThreatAt: 0, engageA: 90, autoEngaging: false, lastAutoFireAt: 0,
+  sirenHoldMs: 2200, autoFireIntervalMs: 1150, debris: [], kills: 0,
+};
+
+/* =====================================================================
+   BOOT SEKANSI
+   ===================================================================== */
+const bootSeq = [
+  ["dim", "AEGIS BIOS v7.4.1 // TAKTİKSEL ÇEKİRDEK YÜKLENİYOR"],
+  ["", "› HC-SR04 ULTRASONİK SONAR ............ TRIG:3  ECHO:5"],
+  ["", "› 28BYJ-48 PAN STEP MOTOR ............. IN 8·10·9·11"],
+  ["", "› SG90 TILT SERVO ..................... PIN 6"],
+  ["", "› JOYSTICK & MOD BUTONU ............... A0·A1·7 / PIN 2"],
+  ["", "› AKUSTİK UYARI BUZZER ................ PIN 4"],
+  ["", "› SERİ TELEMETRİ HATTI ................ COM7 @ 9600"],
+  ["", "› WEBSOCKET KOMUTA KANALI ............. /ws"],
+  ["ok", "✔ TÜM ALT SİSTEMLER ÇEVRİMİÇİ — ANGAJMAN KURALLARI AKTİF"],
+];
+let booted = false;
+(function runBoot() {
+  const box = $("bootLines");
+  requestAnimationFrame(() => ($("bootBar").style.transform = "scaleX(1)"));
+  bootSeq.forEach(([cls, txt], i) => {
+    setTimeout(() => {
+      const d = document.createElement("div");
+      d.className = cls; d.textContent = txt; box.appendChild(d);
+    }, 120 + i * 200);
+  });
+  setTimeout(() => $("bootEnter").classList.add("ready"), 120 + bootSeq.length * 200);
+})();
+function enterHUD() {
+  if (booted) return;
+  booted = true;
+  sound.init(); sound.boot();
+  $("boot").classList.add("hide");
+  setTimeout(() => $("boot").remove(), 600);
+  log("AEGIS-7 KOMUTA MERKEZİ ÇEVRİMİÇİ. OPERATÖR OTURUMU AÇILDI.", "cmd");
+}
+$("bootEnter").addEventListener("click", enterHUD);
+
+/* =====================================================================
+   GÜNLÜK
+   ===================================================================== */
+function log(text, cls = "") {
+  const el = document.createElement("div");
+  el.className = "le " + cls;
+  const t = document.createElement("time"); t.textContent = `[${nowStr()}]`;
+  el.append(t, document.createTextNode(text));
+  const box = $("log"); box.prepend(el);
+  while (box.children.length > 140) box.lastChild.remove();
+}
+$("btnClear").addEventListener("click", () => { $("log").innerHTML = ""; log("GÜNLÜK TEMİZLENDİ.", "cmd"); });
+
+/* =====================================================================
+   KAYAN BANT
+   ===================================================================== */
+const marqueeItems = [
+  "SİSTEM <b>NOMİNAL</b>", "SONAR FREKANSI <b>40 KHZ</b>", "ANGAJMAN KURALLARI <b>SEVİYE-2</b>",
+  "PAN EKSENİ <b>2048 ADIM/TUR</b>", "TELEMETRİ <b>9600 BAUD</b>", "UYDU BAĞLANTISI <b>ŞİFRELİ</b>",
+  "OTONOM HEDEF SINIFLANDIRMA <b>AKTİF</b>", "KOMUTA KANALI <b>WEBSOCKET</b>",
+];
+$("marquee").innerHTML = [...marqueeItems, ...marqueeItems].map((s) => `<span>◆ ${s}</span>`).join("");
+
+/* =====================================================================
+   SINIFLANDIRMA
+   ===================================================================== */
+function classify(d) {
+  if (d > 0 && d < state.alarmDist) return 3;
+  if (d >= state.alarmDist && d <= 35) return 2;
+  if (d > 35 && d <= 50) return 1;
+  return 0;
+}
+const LEVEL_TEXT = {
+  0: { tag: "● SEKTÖR TEMİZ", msg: "SEKTÖR TEMİZ", zone: "GÜVENLİ BÖLGE", alert: "" },
+  1: { tag: "▲ SARI UYARI", msg: "BİLİNMEYEN CİSİM TESPİT EDİLDİ", zone: "DIŞ ÇEMBER 35–50", alert: "⚠ BİLİNMEYEN CİSİM TESPİT EDİLDİ ⚠" },
+  2: { tag: "▲▲ TURUNCU UYARI", msg: "DÜŞMAN UNSUR YAKLAŞIYOR", zone: "YAKIN TEMAS", alert: "⚠ DÜŞMAN UNSUR YAKLAŞIYOR ⚠" },
+  3: { tag: "■ KRİTİK", msg: "KRİTİK TEHDİT — HEDEF KİLİTLENDİ!", zone: "KRİTİK MENZİL", alert: "✖ KRİTİK TEHDİT — HEDEF KİLİTLENDİ ✖" },
+};
+
+/* =====================================================================
+   TELEMETRİ
+   ===================================================================== */
+let lastLogKey = "", lastLogT = 0;
+function applyTelemetry(m) {
+  const prev = state.angle;
+  state.angle = Math.max(0, Math.min(180, Number(m.angle ?? state.angle)));
+  if (state.angle !== prev) state.dir = state.angle > prev ? 1 : -1;
+  state.distance = Number(m.distance ?? state.distance);
+  state.mode = String(m.mode ?? state.mode).toUpperCase();
+  state.servo = Number(m.servo_angle ?? state.servo);
+  if (m.alarm_distance !== undefined && Number(m.alarm_distance) !== state.alarmDist && document.activeElement !== $("alarmSlider")) {
+    state.alarmDist = Number(m.alarm_distance); syncSlider();
+  }
+  if (m.connected !== undefined) state.connected = !!m.connected;
+  if (m.simulation !== undefined) state.sim = !!m.simulation;
+  if (m.scan_speed) state.scanSpeed = m.scan_speed;
+  if (m.port) state.port = m.port;
+  state.level = Math.max(Number(m.alarm_status ?? 0), classify(state.distance));
+  state.pkts++;
+
+  const t = performance.now();
+  state.history.push({ t, d: state.distance, l: state.level });
+  while (state.history.length && t - state.history[0].t > 15000) state.history.shift();
+
+  if (state.distance <= 80) {
+    state.blips.push({ a: state.angle, d: state.distance, l: state.level, born: t });
+    if (state.blips.length > 160) state.blips.shift();
+    trackContact(state.angle, state.distance, state.level, t);
+    if (state.stats.min === null || state.distance < state.stats.min) state.stats.min = state.distance;
+  }
+
+  if (state.level === 3 && state.distance <= 80) {
+    if (!state.lock) state.lockStart = t;
+    state.lock = { a: state.angle, d: state.distance, t };
+  } else if (state.lock && t - state.lock.t > 1500) state.lock = null;
+
+  if (state.level === 3 && state.prevLevel !== 3) state.stats.crit++;
+  state.prevLevel = state.level;
+
+  if (state.level < 2 && (state.angle % 30 < 3 || state.level > 0)) sound.ping(state.distance);
+  sound.alarm(state.autoEngaging ? 0 : state.level);
+
+  const key = `${Math.round(state.angle / 6)}-${state.level}`;
+  if (state.level > 0 && (key !== lastLogKey || t - lastLogT > 1600)) {
+    lastLogKey = key; lastLogT = t;
+    const s = `SEKTÖR ${pad(state.angle)}° — ${state.distance} CM`;
+    if (state.level === 3) log(`${s} KRİTİK TEHDİT! HEDEF KİLİTLENDİ (SERVO ${state.servo}°)`, "critical");
+    else if (state.level === 2) log(`${s} DÜŞMAN UNSUR YAKLAŞIYOR`, "danger");
+    else log(`${s} BİLİNMEYEN CİSİM TESPİT EDİLDİ`, "warn");
+  }
+  updateEngagement();
+  renderUI();
+}
+
+function trackContact(a, d, l, t) {
+  let tr = state.tracks.find((x) => Math.abs(x.a - a) <= 9);
+  if (tr) {
+    tr.a = tr.a * 0.6 + a * 0.4; tr.pd = tr.d; tr.d = d; tr.l = l; tr.last = t; tr.hits++;
+  } else {
+    state.trackSeq++; state.stats.det++;
+    state.tracks.push({ id: state.trackSeq, a, d, pd: d, l, last: t, hits: 1 });
+    log(`YENİ TEMAS TGT-${pad(state.trackSeq, 2)} // SEKTÖR ${pad(a)}° // ${d} CM`, l >= 2 ? "danger" : "warn");
+    sound.contact();
+  }
+}
+
+/* =====================================================================
+   ARAYÜZ GÜNCELLEME
+   ===================================================================== */
+const ARC = 197.9;
+function setGauge(id, r) { $(id).style.strokeDashoffset = ARC * (1 - Math.max(0, Math.min(1, r))); }
+function setSeg(segId, val) {
+  const seg = $(segId); const btns = [...seg.querySelectorAll("button")];
+  const i = Math.max(0, btns.findIndex((b) => b.dataset.v === val));
+  btns.forEach((b, k) => b.classList.toggle("on", k === i));
+  seg.querySelector(".ind").style.setProperty("--i", i);
+}
+function renderUI() {
+  const L = state.level, T = LEVEL_TEXT[L];
+  document.body.classList.remove("lvl-0", "lvl-1", "lvl-2", "lvl-3");
+  document.body.classList.add("lvl-" + L);
+  document.querySelectorAll("#defcon span").forEach((s) => s.classList.toggle("on", Number(s.dataset.l) === L));
+
+  $("stripTag").textContent = T.tag;
+  $("stripAlert").textContent = T.alert;
+
+  $("nDist").textContent = state.distance > 80 ? "---" : pad(state.distance);
+  $("nPan").textContent = pad(state.angle);
+  $("nTilt").textContent = pad(state.servo);
+  setGauge("gDist", 1 - Math.min(state.distance, 100) / 100);
+  setGauge("gPan", state.angle / 180);
+  setGauge("gTilt", state.servo / 180);
+  $("panReadout").textContent = pad(state.angle) + "°";
+
+  $("hudAngle").textContent = pad(state.angle) + "°";
+  $("hudDir").textContent = state.dir > 0 ? "SAĞA ►" : "◄ SOLA";
+  $("hudDist").textContent = state.distance > 80 ? "MENZİL DIŞI" : state.distance + " CM";
+  $("hudZone").textContent = T.zone;
+  $("hudTilt").textContent = state.servo + "°";
+  $("hudMode").textContent = state.mode;
+
+  $("tLvl").textContent = L;
+  $("tTag").textContent = "DURUM // " + ["GÜVENLİ", "SARI", "TURUNCU", "KRİTİK"][L];
+  $("tMsg").textContent = T.msg;
+  $("tDist").textContent = state.distance > 80 ? "---" : state.distance + " CM";
+  $("tAng").textContent = pad(state.angle) + "°";
+  $("tThr").textContent = state.alarmDist + " CM";
+  $("tSrv").textContent = state.servo + "°";
+  $("threatTime").textContent = nowStr();
+
+  $("lockBig").textContent = state.autoEngaging ? "OTONOM İMHA ATEŞİ" : "HEDEF KİLİTLENDİ";
+  $("lockSm").textContent = state.autoEngaging ? "HEDEF GÖZDEN KAYBOLANA KADAR FÜZE SALVOSU AKTİF" : "SİREN UYARISI // OTONOM ATEŞE HAZIRLANIYOR";
+  $("modeBadge").textContent = state.mode;
+  setSeg("segMode", state.mode);
+  setSeg("segSpeed", state.scanSpeed);
+  $("speedLbl").textContent = state.scanSpeed;
+
+  const conn = $("conn");
+  conn.className = "conn" + (state.sim ? " sim" : state.connected ? " ok" : "");
+  $("connText").textContent = state.sim ? "SİMÜLASYON AKTİF" : state.connected ? `${state.port} // BAĞLI` : `${state.port} // BEKLENİYOR`;
+  $("portBadge").textContent = `${state.port} @ 9600`;
+  $("simSw").classList.toggle("on", state.sim);
+  $("simSw").setAttribute("aria-checked", String(state.sim));
+
+  $("sDet").textContent = state.stats.det;
+  $("sCrit").textContent = state.stats.crit;
+  $("sFire").textContent = state.stats.fire;
+  $("sMin").textContent = state.stats.min === null ? "--" : state.stats.min;
+}
+
+function renderContacts() {
+  const t = performance.now();
+  state.tracks = state.tracks.filter((x) => t - x.last < 6000);
+  const box = $("contacts");
+  $("contactCount").textContent = `${state.tracks.length} AKTİF`;
+  if (!state.tracks.length) { box.innerHTML = '<div class="empty">TEMAS YOK // TARAMA SÜRÜYOR</div>'; return; }
+  const sorted = [...state.tracks].sort((a, b) => a.d - b.d).slice(0, 5);
+  box.innerHTML = sorted.map((c) => {
+    const lvl = classify(c.d);
+    const dir = c.d < c.pd - 0.5 ? "▼ YAKLAŞIYOR" : c.d > c.pd + 0.5 ? "▲ UZAKLAŞIYOR" : "■ SABİT";
+    const p = Math.max(0.05, 1 - c.d / 80);
+    return `<div class="contact" style="--c:${COLORS[lvl]}"><span class="id">TGT-${pad(c.id, 2)}</span>
+      <span><div class="bar"><i style="transform:scaleX(${p.toFixed(2)})"></i></div></span>
+      <span class="dir">${pad(c.a)}° ${dir}</span><span class="d">${c.d} CM</span></div>`;
+  }).join("");
+}
+setInterval(renderContacts, 400);
+// Veri akışı kesilirse siren takılı kalmasın
+setInterval(() => {
+  if (sound.sirenLevel > 0 && performance.now() - sound.lastSirenCall > 1500) sound.setSiren(0);
+}, 500);
+setInterval(() => {
+  $("clock").textContent = nowStr();
+  const s = Math.floor((Date.now() - state.startTime) / 1000);
+  $("uptime").textContent = `GÖREV SÜRESİ ${pad(s / 3600 | 0, 2)}:${pad((s % 3600) / 60 | 0, 2)}:${pad(s % 60, 2)}`;
+  state.rate = state.pkts; state.pkts = 0;
+  $("hudRate").textContent = state.rate;
+}, 1000);
+
+/* =====================================================================
+   WEBSOCKET + YEDEK SİMÜLASYON
+   ===================================================================== */
+let ws = null;
+function connectWS() {
+  if (location.protocol === "file:") {
+    state.sim = true; renderUI();
+    log("YEREL DOSYA MODU — DAHİLİ SİMÜLASYON DEVREDE.", "cmd");
+    return;
+  }
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.onopen = () => { state.ws = true; log("WEBSOCKET KOMUTA HATTI KURULDU.", "cmd"); };
+  ws.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.type === "TELEMETRY") applyTelemetry(m);
+      else if (m.type === "ACK") log(`KOMUT İLETİLDİ » ${m.command}${m.dispatched ? "" : " (DONANIM YOK)"}`, "cmd");
+    } catch (_) {}
+  };
+  ws.onclose = () => { state.ws = false; setTimeout(connectWS, 2000); };
+}
+function send(obj) {
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+  return false;
+}
+function command(cmd) {
+  sound.init(); sound.click();
+  if (!send({ type: "COMMAND", command: cmd })) localCommand(cmd);
+}
+function localCommand(cmd) {
+  log(`YEREL KOMUT » ${cmd}`, "cmd");
+  if (cmd === "MODE:AUTO") state.mode = "AUTO";
+  else if (cmd === "MODE:MANUAL") state.mode = "MANUAL";
+  else if (cmd.startsWith("SCAN_SPEED:")) state.scanSpeed = cmd.split(":")[1];
+  else if (cmd === "PAN:LEFT") { state.mode = "MANUAL"; simAngle = Math.max(0, simAngle - 6); }
+  else if (cmd === "PAN:RIGHT") { state.mode = "MANUAL"; simAngle = Math.min(180, simAngle + 6); }
+  else if (cmd === "FIRE") simFireUntil = performance.now() + 1300;
+  renderUI();
+}
+let simAngle = 90, simDir = 1, simFireUntil = 0;
+const simTargets = [
+  { a: 40, d: 46, v: -0.22, da: 0.06, hp: 2, deadUntil: 0 },
+  { a: 108, d: 30, v: -0.3, da: -0.05, hp: 2, deadUntil: 0 },
+  { a: 152, d: 16, v: 0.2, da: 0.03, hp: 2, deadUntil: 0 },
+];
+setInterval(() => {
+  if (state.ws || !state.sim) return;
+  const nowT = performance.now();
+  const step = { SLOW: 1.2, NORMAL: 2.4, FAST: 4.4 }[state.scanSpeed] || 2.4;
+  if (nowT < simFireUntil) {
+    // ateş altında kule hedefi takip eder
+    const alive = simTargets.filter((s) => nowT >= s.deadUntil && Math.abs(s.a - simAngle) <= 25);
+    if (alive.length) simAngle = alive.sort((x, y) => Math.abs(x.a - simAngle) - Math.abs(y.a - simAngle))[0].a;
+  } else if (state.mode === "AUTO" && !(state.level === 3 && Math.random() < 0.7)) {
+    simAngle += step * simDir;
+    if (simAngle >= 180) { simAngle = 180; simDir = -1; }
+    if (simAngle <= 0) { simAngle = 0; simDir = 1; }
+  }
+  let d = 100;
+  for (const s of simTargets) {
+    if (nowT < s.deadUntil) continue;
+    if (s.deadUntil) { s.deadUntil = 0; s.d = 48; s.v = -Math.abs(s.v); }
+    s.d += s.v; s.a += s.da;
+    if (s.d < 10) { s.d = 10; s.v = Math.abs(s.v); }
+    if (s.d > 52) { s.d = 52; s.v = -Math.abs(s.v); }
+    if (s.a < 10 || s.a > 170) s.da = -s.da;
+    if (Math.abs(simAngle - s.a) <= 5) d = Math.min(d, Math.round(s.d + (Math.random() - 0.5) * 1.5));
+  }
+  const fire = performance.now() < simFireUntil;
+  const lvl = fire ? 3 : classify(d);
+  applyTelemetry({ angle: Math.round(simAngle), distance: d, mode: state.mode, servo_angle: lvl === 3 ? 150 : 30, alarm_status: lvl, simulation: true });
+}, 60);
+
+/* =====================================================================
+   KONTROLLER
+   ===================================================================== */
+function pickTarget() {
+  if (state.lock) return { a: state.lock.a, d: state.lock.d };
+  if (state.distance <= 80) return { a: state.angle, d: state.distance };
+  if (state.tracks.length) { const c = [...state.tracks].sort((x, y) => x.d - y.d)[0]; return { a: c.a, d: c.d }; }
+  return { a: state.angle, d: 45 };
+}
+function fire(isAuto = false) {
+  sound.init();
+  const tg = pickTarget(); tg.a = Math.round(tg.a);
+  const flightSec = Math.max(0.28, Math.min(0.78, (tg.d / 80) * 0.55 + 0.22));
+  const pan = Math.max(-0.9, Math.min(0.9, (tg.a - 90) / 90));
+  sound.missile(flightSec, pan);
+  sound.explosion(flightSec, pan);
+  state.stats.fire++;
+  const b = $("btnFire"); b.classList.add("firing"); setTimeout(() => b.classList.remove("firing"), 420);
+  const now = performance.now();
+  state.shots.push({ a: tg.a, d: tg.d, born: now, flight: flightSec * 1000, hitDone: false });
+  if (!state.lock) state.lockStart = now;
+  state.lock = { a: tg.a, d: Math.min(tg.d, 75), t: now };
+  if (!send({ type: "COMMAND", command: "FIRE" })) localCommand("FIRE");
+  log(`${isAuto ? "[OTONOM SALVO] " : ""}FÜZE FIRLATILDI » SEKTÖR ${pad(tg.a)}° // MENZİL ${tg.d} CM (UÇUŞ ${Math.round(flightSec * 1000)} MS)`, "critical");
+  renderUI();
+}
+$("btnFire").addEventListener("click", () => fire(false));
+
+/* ---------- OTONOM ANGAJMAN: siren → hedef kaybolana kadar ateş ---------- */
+function updateEngagement() {
+  const t = performance.now();
+  const threat = state.level >= 2 && state.distance <= 50;
+  if (threat) {
+    state.lastThreatAt = t; state.engageA = state.angle;
+    if (!state.threatSeenAt) {
+      state.threatSeenAt = t;
+      log("⚠ DÜŞMAN TESPİT EDİLDİ — SİREN AKTİF, 2.2 SN SONRA OTONOM İMHA ATEŞİ BAŞLAYACAK", "danger");
+    }
+  }
+  if (!state.threatSeenAt) return;
+  const sinceSeen = t - state.lastThreatAt;
+  if (sinceSeen > (state.autoEngaging ? 900 : 5000)) {
+    if (state.autoEngaging) {
+      state.kills++;
+      sound.confirm();
+      state.blips = state.blips.filter((b) => Math.abs(b.a - state.engageA) > 12);
+      state.tracks = state.tracks.filter((x) => Math.abs(x.a - state.engageA) > 12);
+      log("✔ HEDEF İMHA EDİLDİ / GÖZDEN KAYBOLDU — ATEŞ KESİLDİ, SEKTÖR TEMİZ.", "cmd");
+    } else {
+      log("HEDEF KAYBOLDU — ALARM İPTAL EDİLDİ.", "cmd");
+    }
+    state.threatSeenAt = 0; state.autoEngaging = false; state.lock = null;
+    sound.setSiren(0); renderUI();
+    return;
+  }
+  if (t - state.threatSeenAt >= state.sirenHoldMs && sinceSeen < 450) {
+    if (!state.autoEngaging) {
+      state.autoEngaging = true;
+      log("🚀 OTONOM İMHA MODU DEVREDE — HEDEF GÖZDEN KAYBOLANA KADAR ATEŞ EDİLİYOR!", "critical");
+    }
+    if (t - state.lastAutoFireAt >= state.autoFireIntervalMs) {
+      state.lastAutoFireAt = t;
+      fire(true);
+    }
+  }
+}
+setInterval(updateEngagement, 150);
+
+/* ---------- Füze isabeti: ekran sarsıntısı, enkaz, simüle hedefe hasar ---------- */
+function missileImpact(s, pt) {
+  const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  const app = $("app"); app.classList.remove("shake"); void app.offsetWidth; app.classList.add("shake");
+  const dpr = geo ? geo.dpr : 1, now = performance.now();
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, v = (0.04 + Math.random() * 0.16) * dpr;
+    state.debris.push({ x: pt.x, y: pt.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.04 * dpr, born: now, life: 600 + Math.random() * 500, s: 1.5 + Math.random() * 2.5 });
+  }
+  state.blips = state.blips.filter((b) => Math.abs(b.a - s.a) > 8 || Math.abs(b.d - s.d) > 10);
+  onMissileImpact(s.a, s.d);
+}
+function onMissileImpact(a, d) {
+  if (state.ws || !state.sim) return; // sunucu bağlıysa hasarı sunucu işler
+  const now = performance.now();
+  let hit = null, best = 1e9;
+  for (const s of simTargets) {
+    if (now < s.deadUntil || Math.abs(s.a - a) > 14) continue;
+    const dd = Math.abs(s.a - a) + Math.abs(s.d - d) * 0.5;
+    if (dd < best) { best = dd; hit = s; }
+  }
+  if (!hit) return;
+  hit.hp--;
+  if (hit.hp <= 0) {
+    hit.deadUntil = now + 8000; hit.hp = 2;
+    state.tracks = state.tracks.filter((x) => Math.abs(x.a - hit.a) > 12);
+  }
+}
+$("segMode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) command("MODE:" + b.dataset.v); });
+$("segSpeed").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) command("SCAN_SPEED:" + b.dataset.v); });
+$("btnLeft").addEventListener("click", () => command("PAN:LEFT"));
+$("btnRight").addEventListener("click", () => command("PAN:RIGHT"));
+
+function syncSlider() {
+  const s = $("alarmSlider"); s.value = state.alarmDist;
+  s.style.setProperty("--p", ((state.alarmDist - 10) / 30) * 100 + "%");
+  $("alarmLbl").textContent = state.alarmDist + " CM";
+}
+$("alarmSlider").addEventListener("input", (e) => { state.alarmDist = Number(e.target.value); syncSlider(); });
+$("alarmSlider").addEventListener("change", (e) => {
+  const v = Number(e.target.value);
+  send({ type: "SET_ALARM_DIST", value: v });
+  log(`KRİTİK ALARM EŞİĞİ ${v} CM OLARAK AYARLANDI.`, "cmd");
+});
+syncSlider();
+
+function toggleSim() {
+  sound.init(); sound.click();
+  state.sim = !state.sim;
+  send({ type: "SET_SIMULATION", enabled: state.sim });
+  log(state.sim ? "SİMÜLASYON AKTİF — SENTETİK HEDEFLER ÜRETİLİYOR." : `SİMÜLASYON KAPALI — ${state.port} DİNLENİYOR.`, "cmd");
+  renderUI();
+}
+$("simSw").addEventListener("click", toggleSim);
+$("simSw").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSim(); } });
+
+$("audioBtn").addEventListener("click", () => {
+  sound.init(); sound.on = !sound.on;
+  sound.setSiren(sound.sirenLevel);
+  $("audioBtn").textContent = sound.on ? "🔊" : "🔇";
+  log(sound.on ? "SES SİSTEMİ AKTİF." : "SES SİSTEMİ SESSİZ.", "cmd");
+});
+
+window.addEventListener("keydown", (e) => {
+  if (!booted) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enterHUD(); } return; }
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); fire(); }
+  else if (e.key === "m" || e.key === "M") command(state.mode === "AUTO" ? "MODE:MANUAL" : "MODE:AUTO");
+  else if (e.key === "ArrowLeft") command("PAN:LEFT");
+  else if (e.key === "ArrowRight") command("PAN:RIGHT");
+  else if (e.key === "s" || e.key === "S") toggleSim();
+});
+
+/* =====================================================================
+   CANVAS YARDIMCILARI
+   ===================================================================== */
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; return true; }
+  return false;
+}
+const rad = (deg) => Math.PI + (deg * Math.PI) / 180;
+
+/* =====================================================================
+   ARKA PLAN PARÇACIKLARI
+   ===================================================================== */
+const bg = $("bgCanvas"), bgx = bg.getContext("2d");
+const dust = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), v: 0.00005 + Math.random() * 0.00018, s: Math.random() * 1.6 + 0.3, o: Math.random() * 0.5 + 0.1 }));
+function drawBg() {
+  fit(bg);
+  const w = bg.width, h = bg.height;
+  bgx.clearRect(0, 0, w, h);
+  const c = RGB[state.level];
+  for (const p of dust) {
+    p.y -= p.v; if (p.y < 0) { p.y = 1; p.x = Math.random(); }
+    bgx.fillStyle = `rgba(${c},${p.o})`;
+    bgx.fillRect(p.x * w, p.y * h, p.s * 1.5, p.s * 1.5);
+  }
+}
+
+/* =====================================================================
+   RADAR
+   ===================================================================== */
+const rc = $("radar"), rx = rc.getContext("2d");
+const staticLayer = document.createElement("canvas"), sx = staticLayer.getContext("2d");
+const phosphor = document.createElement("canvas"), px = phosphor.getContext("2d");
+const MAXCM = 80;
+let geo = null, staticKey = "";
+
+function computeGeo() {
+  const w = rc.width, h = rc.height, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const R = Math.min(w / 2 - 60 * dpr, h - 70 * dpr);
+  return { w, h, dpr, cx: w / 2, cy: h - 34 * dpr, R: Math.max(40, R) };
+}
+const rOf = (cm) => (Math.min(cm, MAXCM) / MAXCM) * geo.R;
+const P = (r, deg) => ({ x: geo.cx + Math.cos(rad(deg)) * r, y: geo.cy + Math.sin(rad(deg)) * r });
+
+function buildStatic() {
+  const { w, h, dpr, cx, cy, R } = geo;
+  staticLayer.width = w; staticLayer.height = h;
+  const g = sx;
+  g.clearRect(0, 0, w, h);
+
+  const base = g.createRadialGradient(cx, cy, 0, cx, cy, R);
+  base.addColorStop(0, "rgba(0,255,150,.12)");
+  base.addColorStop(0.6, "rgba(0,60,35,.25)");
+  base.addColorStop(1, "rgba(0,20,12,.55)");
+  g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, Math.PI, Math.PI * 2); g.closePath(); g.fillStyle = base; g.fill();
+
+  const band = (r1, r2, col) => {
+    g.beginPath(); g.arc(cx, cy, rOf(r2), Math.PI, Math.PI * 2); g.arc(cx, cy, rOf(r1), Math.PI * 2, Math.PI, true); g.closePath();
+    g.fillStyle = col; g.fill();
+  };
+  band(0, state.alarmDist, "rgba(255,31,75,.09)");
+  band(state.alarmDist, 35, "rgba(255,138,31,.06)");
+  band(35, 50, "rgba(255,214,10,.035)");
+
+  // ince menzil halkaları
+  for (let cm = 10; cm <= MAXCM; cm += 10) {
+    g.beginPath(); g.arc(cx, cy, rOf(cm), Math.PI, Math.PI * 2);
+    g.strokeStyle = cm % 20 === 0 ? "rgba(0,255,150,.22)" : "rgba(0,255,150,.08)";
+    g.lineWidth = dpr; g.stroke();
+  }
+  // eşik halkaları
+  const ring = (cm, col, dash, label) => {
+    g.save(); g.setLineDash(dash.map((d) => d * dpr));
+    g.beginPath(); g.arc(cx, cy, rOf(cm), Math.PI, Math.PI * 2);
+    g.strokeStyle = col; g.lineWidth = 1.5 * dpr; g.shadowColor = col; g.shadowBlur = 8 * dpr; g.stroke(); g.restore();
+    g.font = `${10 * dpr}px "Share Tech Mono", monospace`; g.fillStyle = col; g.textAlign = "left";
+    g.fillText(label, cx + 6 * dpr, cy - rOf(cm) + 13 * dpr);
+  };
+  ring(50, "rgba(255,214,10,.6)", [], "50 CM");
+  ring(35, "rgba(255,138,31,.7)", [6, 4], "35 CM");
+  ring(state.alarmDist, "rgba(255,31,75,.85)", [3, 3], `${state.alarmDist} CM KRİTİK`);
+
+  // açısal ışınlar
+  for (let d = 0; d <= 180; d += 15) {
+    const p = P(R, d);
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(p.x, p.y);
+    g.strokeStyle = d % 30 === 0 ? "rgba(0,255,150,.18)" : "rgba(0,255,150,.07)";
+    g.lineWidth = dpr; g.stroke();
+  }
+  // dış skala
+  for (let d = 0; d <= 180; d += 2) {
+    const long = d % 10 === 0;
+    const a = P(R + 2 * dpr, d), b = P(R + (long ? 14 : 7) * dpr, d);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+    g.strokeStyle = long ? "rgba(0,255,150,.7)" : "rgba(0,255,150,.3)"; g.lineWidth = dpr; g.stroke();
+    if (d % 30 === 0) {
+      const l = P(R + 30 * dpr, d);
+      g.font = `bold ${11 * dpr}px "Orbitron", sans-serif`; g.fillStyle = "rgba(160,255,200,.85)";
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(d + "°", l.x, l.y);
+    }
+  }
+  g.beginPath(); g.arc(cx, cy, R, Math.PI, Math.PI * 2);
+  g.strokeStyle = "rgba(0,255,150,.65)"; g.lineWidth = 2 * dpr; g.shadowColor = "#00ff96"; g.shadowBlur = 12 * dpr; g.stroke(); g.shadowBlur = 0;
+  // taban çizgisi
+  g.beginPath(); g.moveTo(cx - R - 20 * dpr, cy); g.lineTo(cx + R + 20 * dpr, cy);
+  g.strokeStyle = "rgba(0,255,150,.4)"; g.lineWidth = dpr; g.stroke();
+}
+
+function drawRadar(t) {
+  const resized = fit(rc);
+  if (resized || !geo) {
+    geo = computeGeo();
+    phosphor.width = geo.w; phosphor.height = geo.h;
+    state.lastPaintAngle = state.dispAngle;
+  }
+  const key = `${geo.w}x${geo.h}-${state.alarmDist}`;
+  if (key !== staticKey) { buildStatic(); staticKey = key; }
+  const { w, h, dpr, cx, cy, R } = geo;
+
+  // açı yumuşatma
+  state.dispAngle += (state.angle - state.dispAngle) * 0.22;
+  state.dispServo += (state.servo - state.dispServo) * 0.2;
+  const ang = state.dispAngle, L = state.level, col = RGB[L];
+
+  // fosfor katmanı: söndür + boya
+  px.globalCompositeOperation = "destination-out";
+  px.fillStyle = "rgba(0,0,0,.035)"; px.fillRect(0, 0, w, h);
+  px.globalCompositeOperation = "source-over";
+  let a1 = Math.min(state.lastPaintAngle, ang), a2 = Math.max(state.lastPaintAngle, ang);
+  if (a2 - a1 < 0.6) { a1 -= 0.4; a2 += 0.4; }
+  a1 = Math.max(0, a1); a2 = Math.min(180, a2);
+  px.beginPath(); px.moveTo(cx, cy); px.arc(cx, cy, R, rad(a1), rad(a2)); px.closePath();
+  const pg = px.createRadialGradient(cx, cy, 0, cx, cy, R);
+  pg.addColorStop(0, `rgba(${col},.05)`); pg.addColorStop(1, `rgba(${col},.32)`);
+  px.fillStyle = pg; px.fill();
+  state.lastPaintAngle = ang;
+
+  rx.clearRect(0, 0, w, h);
+  rx.drawImage(staticLayer, 0, 0);
+  rx.globalCompositeOperation = "lighter";
+  rx.drawImage(phosphor, 0, 0);
+  rx.globalCompositeOperation = "source-over";
+
+  // dekoratif dönen dış halka
+  rx.save();
+  rx.setLineDash([2 * dpr, 10 * dpr]); rx.lineDashOffset = -t * 0.02;
+  rx.beginPath(); rx.arc(cx, cy, R + 42 * dpr, Math.PI, Math.PI * 2);
+  rx.strokeStyle = `rgba(${col},.35)`; rx.lineWidth = 2 * dpr; rx.stroke();
+  rx.setLineDash([40 * dpr, 30 * dpr]); rx.lineDashOffset = t * 0.03;
+  rx.beginPath(); rx.arc(cx, cy, R + 50 * dpr, Math.PI, Math.PI * 2);
+  rx.strokeStyle = `rgba(${col},.18)`; rx.lineWidth = 1 * dpr; rx.stroke();
+  rx.restore();
+
+  // tarama ışını (lider kama + çizgi)
+  const lead = 6 * -state.dir;
+  const g2 = rx.createLinearGradient(P(R, ang).x, P(R, ang).y, P(R, ang + lead).x, P(R, ang + lead).y);
+  rx.beginPath(); rx.moveTo(cx, cy);
+  rx.arc(cx, cy, R, rad(Math.min(ang, ang + lead)), rad(Math.max(ang, ang + lead))); rx.closePath();
+  rx.fillStyle = `rgba(${col},.18)`; rx.fill();
+
+  const end = P(R, ang);
+  rx.save();
+  const lg = rx.createLinearGradient(cx, cy, end.x, end.y);
+  lg.addColorStop(0, `rgba(${col},.2)`); lg.addColorStop(1, `rgba(${col},1)`);
+  rx.strokeStyle = lg; rx.lineWidth = 3 * dpr; rx.shadowColor = COLORS[L]; rx.shadowBlur = 20 * dpr;
+  rx.beginPath(); rx.moveTo(cx, cy); rx.lineTo(end.x, end.y); rx.stroke();
+  rx.fillStyle = "#fff"; rx.beginPath(); rx.arc(end.x, end.y, 3 * dpr, 0, Math.PI * 2); rx.fill();
+  rx.restore();
+
+  // yankılar
+  const LIFE = 4200;
+  state.blips = state.blips.filter((b) => t - b.born < LIFE);
+  for (const b of state.blips) {
+    const k = 1 - (t - b.born) / LIFE, p = P(rOf(b.d), b.a), c = RGB[b.l];
+    rx.fillStyle = `rgba(${c},${k * 0.9})`;
+    rx.shadowColor = COLORS[b.l]; rx.shadowBlur = 10 * dpr * k;
+    rx.beginPath(); rx.arc(p.x, p.y, (2 + k * 3) * dpr, 0, Math.PI * 2); rx.fill();
+  }
+  rx.shadowBlur = 0;
+
+  // temas etiketleri
+  rx.font = `${10 * dpr}px "Share Tech Mono", monospace`; rx.textAlign = "left"; rx.textBaseline = "middle";
+  for (const c of state.tracks) {
+    const age = t - c.last; if (age > 5000) continue;
+    const k = 1 - age / 5000, p = P(rOf(c.d), c.a), lvl = classify(c.d), cc = RGB[lvl];
+    const s = 9 * dpr;
+    rx.strokeStyle = `rgba(${cc},${0.8 * k})`; rx.lineWidth = 1.2 * dpr;
+    rx.strokeRect(p.x - s, p.y - s, s * 2, s * 2);
+    const pr = (t % 1600) / 1600;
+    rx.beginPath(); rx.arc(p.x, p.y, s + pr * 16 * dpr, 0, Math.PI * 2);
+    rx.strokeStyle = `rgba(${cc},${(1 - pr) * 0.5 * k})`; rx.stroke();
+    rx.beginPath(); rx.moveTo(p.x + s, p.y - s); rx.lineTo(p.x + s + 10 * dpr, p.y - s - 10 * dpr); rx.lineTo(p.x + s + 60 * dpr, p.y - s - 10 * dpr);
+    rx.strokeStyle = `rgba(${cc},${0.6 * k})`; rx.stroke();
+    rx.fillStyle = `rgba(${cc},${k})`;
+    rx.fillText(`TGT-${pad(c.id, 2)} ${c.d}CM`, p.x + s + 12 * dpr, p.y - s - 18 * dpr);
+  }
+
+  // füze uçuşu + patlama
+  const TAU = Math.PI * 2;
+  state.shots = state.shots.filter((s) => t - s.born < s.flight + 1000);
+  for (const s of state.shots) {
+    const el = t - s.born, pt = P(rOf(s.d), s.a);
+    if (el < s.flight) {
+      const u = Math.pow(el / s.flight, 1.35);
+      const mx = cx + (pt.x - cx) * u, my = cy + (pt.y - cy) * u;
+      const back = Math.max(0, u - 0.4);
+      const bx0 = cx + (pt.x - cx) * back, by0 = cy + (pt.y - cy) * back;
+      const ang = Math.atan2(pt.y - cy, pt.x - cx);
+      rx.save(); rx.lineCap = "round";
+      let tg = rx.createLinearGradient(bx0, by0, mx, my);
+      tg.addColorStop(0, "rgba(200,200,200,0)"); tg.addColorStop(1, "rgba(220,220,220,.35)");
+      rx.strokeStyle = tg; rx.lineWidth = 9 * dpr; rx.beginPath(); rx.moveTo(bx0, by0); rx.lineTo(mx, my); rx.stroke();
+      tg = rx.createLinearGradient(bx0, by0, mx, my);
+      tg.addColorStop(0, "rgba(255,120,30,0)"); tg.addColorStop(1, "rgba(255,210,120,.95)");
+      rx.strokeStyle = tg; rx.lineWidth = 4 * dpr; rx.beginPath(); rx.moveTo(bx0, by0); rx.lineTo(mx, my); rx.stroke();
+      const gl = rx.createRadialGradient(mx, my, 0, mx, my, 16 * dpr);
+      gl.addColorStop(0, "rgba(255,255,230,1)"); gl.addColorStop(0.35, "rgba(255,160,50,.8)"); gl.addColorStop(1, "rgba(255,80,0,0)");
+      rx.fillStyle = gl; rx.beginPath(); rx.arc(mx, my, 16 * dpr, 0, TAU); rx.fill();
+      rx.translate(mx, my); rx.rotate(ang);
+      rx.fillStyle = "#eaf6ff"; rx.fillRect(-8 * dpr, -2 * dpr, 12 * dpr, 4 * dpr);
+      rx.fillStyle = "#ff3355"; rx.beginPath(); rx.moveTo(4 * dpr, -2 * dpr); rx.lineTo(10 * dpr, 0); rx.lineTo(4 * dpr, 2 * dpr); rx.closePath(); rx.fill();
+      rx.fillStyle = "#9fb4c4";
+      rx.beginPath(); rx.moveTo(-8 * dpr, -2 * dpr); rx.lineTo(-12 * dpr, -6 * dpr); rx.lineTo(-4 * dpr, -2 * dpr); rx.closePath(); rx.fill();
+      rx.beginPath(); rx.moveTo(-8 * dpr, 2 * dpr); rx.lineTo(-12 * dpr, 6 * dpr); rx.lineTo(-4 * dpr, 2 * dpr); rx.closePath(); rx.fill();
+      rx.restore();
+    } else {
+      if (!s.hitDone) { s.hitDone = true; missileImpact(s, pt); }
+      const k = (el - s.flight) / 1000, e = 1 - Math.pow(1 - k, 3);
+      rx.save(); rx.globalCompositeOperation = "lighter";
+      const fr = (8 + 52 * e) * dpr;
+      const fg = rx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, fr);
+      fg.addColorStop(0, `rgba(255,255,240,${1 - k})`); fg.addColorStop(0.3, `rgba(255,220,90,${(1 - k) * 0.9})`);
+      fg.addColorStop(0.65, `rgba(255,110,20,${(1 - k) * 0.6})`); fg.addColorStop(1, "rgba(255,40,0,0)");
+      rx.fillStyle = fg; rx.beginPath(); rx.arc(pt.x, pt.y, fr, 0, TAU); rx.fill();
+      rx.strokeStyle = `rgba(255,60,80,${(1 - k) * 0.8})`; rx.lineWidth = (4 * (1 - k) + 1) * dpr;
+      rx.beginPath(); rx.arc(pt.x, pt.y, (6 + 110 * e) * dpr, 0, TAU); rx.stroke();
+      rx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.5})`; rx.lineWidth = dpr;
+      rx.beginPath(); rx.arc(pt.x, pt.y, (4 + 70 * e) * dpr, 0, TAU); rx.stroke();
+      rx.restore();
+    }
+  }
+  // enkaz parçacıkları
+  state.debris = state.debris.filter((p) => t - p.born < p.life);
+  for (const p of state.debris) {
+    const dt = t - p.born, k = dt / p.life;
+    const x = p.x + p.vx * dt, y = p.y + p.vy * dt + 0.00035 * dt * dt * dpr;
+    rx.fillStyle = `rgba(255,${Math.round(200 - 140 * k)},${Math.round(80 - 60 * k)},${1 - k})`;
+    rx.fillRect(x, y, p.s * dpr, p.s * dpr);
+  }
+
+  // kilit nişangahı
+  if (state.lock) {
+    const lk = state.lock, p = P(rOf(lk.d), lk.a);
+    const acq = Math.min(1, (t - state.lockStart) / 380);
+    const e = 1 - Math.pow(1 - acq, 3);
+    const size = (70 - 44 * e) * dpr, rot = t * 0.002;
+    rx.save(); rx.translate(p.x, p.y);
+    rx.strokeStyle = "#ff1f4b"; rx.shadowColor = "#ff1f4b"; rx.shadowBlur = 16 * dpr; rx.lineWidth = 2 * dpr;
+    const c = size * 0.45;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx_, sy_]) => {
+      rx.beginPath();
+      rx.moveTo(sx_ * size, sy_ * size + -sy_ * c); rx.lineTo(sx_ * size, sy_ * size); rx.lineTo(sx_ * size + -sx_ * c, sy_ * size);
+      rx.stroke();
+    });
+    rx.rotate(rot);
+    rx.setLineDash([6 * dpr, 6 * dpr]);
+    rx.beginPath(); rx.arc(0, 0, size * 0.7, 0, Math.PI * 2); rx.stroke();
+    rx.setLineDash([]);
+    for (let i = 0; i < 4; i++) {
+      rx.rotate(Math.PI / 2);
+      rx.beginPath(); rx.moveTo(size * 0.25, 0); rx.lineTo(size * 0.95, 0); rx.stroke();
+    }
+    rx.restore();
+    rx.fillStyle = "#ff1f4b"; rx.beginPath(); rx.arc(p.x, p.y, 3 * dpr, 0, Math.PI * 2); rx.fill();
+    // etiket kutusu
+    const bx = p.x + size + 14 * dpr, by = p.y - size;
+    rx.fillStyle = "rgba(40,0,8,.85)"; rx.strokeStyle = "#ff1f4b"; rx.lineWidth = dpr;
+    rx.fillRect(bx, by, 130 * dpr, 46 * dpr); rx.strokeRect(bx, by, 130 * dpr, 46 * dpr);
+    rx.fillStyle = "#fff"; rx.font = `bold ${11 * dpr}px "Orbitron", sans-serif`; rx.textBaseline = "top";
+    rx.fillText("◆ KİLİTLİ", bx + 8 * dpr, by + 7 * dpr);
+    rx.font = `${11 * dpr}px "Share Tech Mono", monospace`; rx.fillStyle = "#ffb3c1";
+    rx.fillText(`${pad(lk.a)}° // ${lk.d} CM`, bx + 8 * dpr, by + 26 * dpr);
+  }
+
+  // merkez göbek
+  rx.save();
+  rx.beginPath(); rx.arc(cx, cy, 16 * dpr, Math.PI, Math.PI * 2); rx.fillStyle = "rgba(0,0,0,.8)"; rx.fill();
+  rx.strokeStyle = COLORS[L]; rx.lineWidth = 2 * dpr; rx.shadowColor = COLORS[L]; rx.shadowBlur = 14 * dpr; rx.stroke();
+  rx.beginPath(); rx.arc(cx, cy, 5 * dpr, 0, Math.PI * 2); rx.fillStyle = COLORS[L]; rx.fill();
+  rx.restore();
+}
+
+/* =====================================================================
+   OSİLOSKOP
+   ===================================================================== */
+const sc = $("scope"), scx = sc.getContext("2d");
+function drawScope(t) {
+  fit(sc);
+  const w = sc.width, h = sc.height, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const padT = 22 * dpr, padB = 10 * dpr, padL = 14 * dpr, padR = 46 * dpr;
+  const ih = h - padT - padB, iw = w - padL - padR;
+  const y = (d) => padT + (Math.min(d, 100) / 100) * ih;
+  scx.clearRect(0, 0, w, h);
+  scx.strokeStyle = "rgba(0,255,150,.06)"; scx.lineWidth = dpr;
+  for (let i = 0; i <= 15; i++) { const x = padL + (iw * i) / 15; scx.beginPath(); scx.moveTo(x, padT); scx.lineTo(x, padT + ih); scx.stroke(); }
+  scx.font = `${9 * dpr}px "Share Tech Mono", monospace`; scx.textAlign = "left"; scx.textBaseline = "middle";
+  [[50, "255,214,10"], [35, "255,138,31"], [state.alarmDist, "255,31,75"]].forEach(([d, c]) => {
+    scx.setLineDash([4 * dpr, 4 * dpr]); scx.strokeStyle = `rgba(${c},.55)`;
+    scx.beginPath(); scx.moveTo(padL, y(d)); scx.lineTo(padL + iw, y(d)); scx.stroke(); scx.setLineDash([]);
+    scx.fillStyle = `rgba(${c},.9)`; scx.fillText(`${d}cm`, padL + iw + 6 * dpr, y(d));
+  });
+  const hs = state.history; if (hs.length < 2) return;
+  const x = (ht) => padL + iw - ((t - ht) / 15000) * iw;
+  // dolgu
+  scx.beginPath(); scx.moveTo(x(hs[0].t), padT + ih);
+  hs.forEach((p) => scx.lineTo(x(p.t), y(p.d)));
+  scx.lineTo(x(hs[hs.length - 1].t), padT + ih); scx.closePath();
+  const fg = scx.createLinearGradient(0, padT, 0, padT + ih);
+  fg.addColorStop(0, `rgba(${RGB[state.level]},.02)`); fg.addColorStop(1, `rgba(${RGB[state.level]},.22)`);
+  scx.fillStyle = fg; scx.fill();
+  // renkli çizgi
+  scx.lineWidth = 2 * dpr; scx.lineJoin = "round";
+  for (let i = 1; i < hs.length; i++) {
+    const a = hs[i - 1], b = hs[i];
+    scx.strokeStyle = COLORS[classify(b.d)];
+    scx.beginPath(); scx.moveTo(x(a.t), y(a.d)); scx.lineTo(x(b.t), y(b.d)); scx.stroke();
+  }
+  const last = hs[hs.length - 1];
+  scx.fillStyle = "#fff"; scx.shadowColor = COLORS[state.level]; scx.shadowBlur = 12 * dpr;
+  scx.beginPath(); scx.arc(x(last.t), y(last.d), 3.5 * dpr, 0, Math.PI * 2); scx.fill(); scx.shadowBlur = 0;
+}
+
+/* =====================================================================
+   KULE GÖRÜNÜMÜ (ÜST + YAN)
+   ===================================================================== */
+const tc = $("turretCanvas"), tx = tc.getContext("2d");
+function drawTurret(t) {
+  fit(tc);
+  const w = tc.width, h = tc.height, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  tx.clearRect(0, 0, w, h);
+  const col = COLORS[state.level], rgb = RGB[state.level];
+  const half = w / 2;
+
+  // ÜST GÖRÜNÜM (PAN)
+  const cx = half / 2, cy = h - 22 * dpr, R = Math.min(half / 2 - 10 * dpr, h - 40 * dpr);
+  tx.strokeStyle = "rgba(0,255,150,.25)"; tx.lineWidth = dpr;
+  tx.beginPath(); tx.arc(cx, cy, R, Math.PI, Math.PI * 2); tx.stroke();
+  tx.beginPath(); tx.arc(cx, cy, R * 0.55, Math.PI, Math.PI * 2); tx.stroke();
+  tx.beginPath(); tx.moveTo(cx - R, cy); tx.lineTo(cx + R, cy); tx.stroke();
+  const a = rad(state.dispAngle);
+  tx.beginPath(); tx.moveTo(cx, cy); tx.arc(cx, cy, R, a - 0.12, a + 0.12); tx.closePath();
+  tx.fillStyle = `rgba(${rgb},.18)`; tx.fill();
+  tx.save(); tx.translate(cx, cy); tx.rotate(a);
+  tx.fillStyle = "rgba(0,0,0,.8)"; tx.strokeStyle = col; tx.lineWidth = 1.5 * dpr; tx.shadowColor = col; tx.shadowBlur = 10 * dpr;
+  tx.fillRect(0, -3 * dpr, R * 0.85, 6 * dpr); tx.strokeRect(0, -3 * dpr, R * 0.85, 6 * dpr);
+  tx.beginPath(); tx.arc(0, 0, 12 * dpr, 0, Math.PI * 2); tx.fill(); tx.stroke();
+  tx.restore();
+  tx.fillStyle = "rgba(127,183,154,.9)"; tx.font = `${9 * dpr}px "Share Tech Mono", monospace`; tx.textAlign = "center";
+  tx.fillText(`PAN ${pad(state.dispAngle)}°`, cx, 12 * dpr);
+
+  // YAN GÖRÜNÜM (TILT)
+  const bx = half + half / 2, by = h - 26 * dpr, L = Math.min(half / 2 - 10 * dpr, h - 46 * dpr);
+  tx.strokeStyle = "rgba(0,255,150,.25)"; tx.lineWidth = dpr;
+  tx.beginPath(); tx.moveTo(half + 10 * dpr, by + 12 * dpr); tx.lineTo(w - 10 * dpr, by + 12 * dpr); tx.stroke();
+  tx.beginPath(); tx.arc(bx, by, L, Math.PI, Math.PI * 2); tx.setLineDash([3 * dpr, 4 * dpr]); tx.stroke(); tx.setLineDash([]);
+  tx.fillStyle = "rgba(0,0,0,.8)"; tx.strokeStyle = "rgba(0,255,150,.6)";
+  tx.fillRect(bx - 18 * dpr, by, 36 * dpr, 12 * dpr); tx.strokeRect(bx - 18 * dpr, by, 36 * dpr, 12 * dpr);
+  const ta = Math.PI + (state.dispServo / 180) * Math.PI;
+  tx.save(); tx.translate(bx, by); tx.rotate(ta);
+  tx.strokeStyle = col; tx.shadowColor = col; tx.shadowBlur = 12 * dpr; tx.lineWidth = 1.5 * dpr; tx.fillStyle = "rgba(0,0,0,.85)";
+  tx.fillRect(0, -4 * dpr, L * 0.9, 8 * dpr); tx.strokeRect(0, -4 * dpr, L * 0.9, 8 * dpr);
+  if (state.level === 3) {
+    const k = (t % 300) / 300;
+    tx.fillStyle = `rgba(255,31,75,${1 - k})`; tx.beginPath(); tx.arc(L * 0.95, 0, (4 + k * 6) * dpr, 0, Math.PI * 2); tx.fill();
+  }
+  tx.restore();
+  tx.beginPath(); tx.arc(bx, by, 8 * dpr, 0, Math.PI * 2); tx.fillStyle = "rgba(0,0,0,.9)"; tx.fill(); tx.strokeStyle = col; tx.stroke();
+  tx.fillStyle = "rgba(127,183,154,.9)";
+  tx.fillText(`TILT ${pad(state.dispServo)}°`, bx, 12 * dpr);
+
+  tx.strokeStyle = "rgba(0,255,150,.12)"; tx.beginPath(); tx.moveTo(half, 18 * dpr); tx.lineTo(half, h - 4 * dpr); tx.stroke();
+}
+
+/* =====================================================================
+   ANA DÖNGÜ
+   ===================================================================== */
+function frame(t) {
+  drawBg(); drawRadar(t); drawScope(t); drawTurret(t);
+  requestAnimationFrame(frame);
+}
+renderUI();
+log("PİN HARİTASI DOĞRULANDI: TRIG 3 · ECHO 5 · BUZZER 4 · SERVO 6 · STEP 8–11.");
+connectWS();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
