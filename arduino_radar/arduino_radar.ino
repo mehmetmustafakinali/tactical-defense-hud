@@ -16,12 +16,24 @@
  *
  * Seri Port Çıktı Formatı (9600 Baud):
  *   ACI,MESAFE,MOD,SERVO_ACI,ALARM_DURUMU
+ *   Örn: 120,24,AUTO,30,2
+ *
+ * Bilgisayardan Gelen Komutlar (\n ile biten):
+ *   - MODE:AUTO
+ *   - MODE:MANUAL
+ *   - FIRE
+ *   - SCAN_SPEED:SLOW
+ *   - SCAN_SPEED:FAST
+ *   - PAN:LEFT
+ *   - PAN:RIGHT
+ *   - ALARM_DIST:<cm>
  * ============================================================================
  */
 
 #include <Servo.h>
 #include <Stepper.h>
 
+// --- PİN TANIMLAMALARI (KESİNLİKLE DEĞİŞTİRİLMEDİ) ---
 const int buttonPin = 2;
 const int trigPin   = 3;
 const int buzzerPin = 4;
@@ -31,26 +43,31 @@ const int joySWPin  = 7;
 const int joyXPin   = A0;
 const int joyYPin   = A1;
 
+// 28BYJ-48 Step Motor: 2048 adım/tur, IN1=8, IN3=10, IN2=9, IN4=11
 Stepper panStepper(2048, 8, 10, 9, 11);
 Servo tiltServo;
 
-bool otomatikMod = true;
-int taramaAdimi  = 0;
-int taramaYonu   = 1;
-int taramaHizi   = 16;
-int servoAci     = 30;
-int alarmMesafesi = 20;
-int alarmDurumu  = 0;
+// --- SİSTEM DURUM DEĞİŞKENLERİ ---
+bool otomatikMod = true;       // true: AUTO, false: MANUAL
+int taramaAdimi  = 0;          // -512 (0°) ile +512 (180°) arası
+int taramaYonu   = 1;          // +1: Sağa, -1: Sola
+int taramaHizi   = 16;         // Her döngüdeki adım sayısı (SLOW: 8, NORMAL: 16, FAST: 28)
+int servoAci     = 30;         // Anlık servo açısı (0-180)
+int alarmMesafesi = 20;        // Kritik tehdit eşiği (cm)
+int alarmDurumu  = 0;          // 0: GÜVENLİ, 1: UYARI (35-50), 2: TEHLİKE (20-35), 3: KRİTİK (<20 / FIRE)
 
+// --- BUTON DEBOUNCE & ZAMANLAMA ---
 int sonButonDurumu = HIGH;
 unsigned long sonButonZamani = 0;
 const unsigned long debounceSuresi = 200;
 
+// --- SERİ HABERLEŞME TAMPONU (NON-BLOCKING) ---
 String gelenKomut = "";
 bool atesTetiklendi = false;
 unsigned long atesBitisZamani = 0;
-bool pcServoOverride = false;
+bool pcServoOverride = false;  // Manuel modda PC'den FIRE yapılırsa servoyu koru
 
+// --- MESAFE ÖLÇÜM FONKSİYONU ---
 int mesafeOlc() {
   digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
@@ -58,9 +75,10 @@ int mesafeOlc() {
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
 
+  // Maksimum ~200 cm için 12000 us timeout (step motorun takılmaması için)
   long sure = pulseIn(echoPin, HIGH, 15000);
   if (sure == 0) {
-    return 100;
+    return 100; // Menzil dışı / temiz sektör
   }
   int cm = (int)(sure * 0.034 / 2);
   if (cm <= 0 || cm > 200) {
@@ -69,7 +87,9 @@ int mesafeOlc() {
   return cm;
 }
 
+// --- ÖZEL LAZER / SİREN ATEŞ SESİ EFEKTİ ---
 void lazerAtesSesi() {
+  // Taktiksel kilitlenme & lazer darbe sesi
   for (int f = 2800; f >= 900; f -= 190) {
     tone(buzzerPin, f, 12);
     delay(14);
@@ -83,6 +103,7 @@ void lazerAtesSesi() {
   noTone(buzzerPin);
 }
 
+// --- BİLGİSAYARDAN GELEN KOMUTLARI İŞLE ---
 void komutIsle(String cmd) {
   cmd.trim();
   if (cmd.length() == 0) return;
@@ -183,14 +204,17 @@ void setup() {
 
   panStepper.setSpeed(11);
 
+  // Başlangıç onay sesi
   tone(buzzerPin, 1200, 80);
   delay(100);
   tone(buzzerPin, 1800, 80);
 }
 
 void loop() {
+  // 1. Bilgisayardan gelen komutları bloklamadan oku
   seriPortDinle();
 
+  // 2. Fiziksel Mod Değiştirme Butonu (Pin 2)
   int butonOkuma = digitalRead(buttonPin);
   if (butonOkuma == LOW && sonButonDurumu == HIGH && (millis() - sonButonZamani > debounceSuresi)) {
     otomatikMod = !otomatikMod;
@@ -200,8 +224,14 @@ void loop() {
   }
   sonButonDurumu = butonOkuma;
 
+  // 3. Mesafe Ölçümü
   int mesafe = mesafeOlc();
 
+  // 4. Tehdit & Alarm Sınıflandırması
+  //    3: Kritik Tehdit (< alarmMesafesi veya Ateş Kilit aktif)
+  //    2: Düşman Unsur Yaklaşıyor (alarmMesafesi - 35 cm)
+  //    1: Bilinmeyen Cisim (35 - 50 cm)
+  //    0: Güvenli (> 50 cm)
   if (atesTetiklendi && millis() < atesBitisZamani) {
     alarmDurumu = 3;
   } else {
@@ -217,15 +247,19 @@ void loop() {
     }
   }
 
+  // 5. Modlara Göre Hareket ve Ses Kontrolü
   if (otomatikMod) {
     if (alarmDurumu == 3) {
+      // Kritik Tehdit: Kuleyi durdur, servoyu hedefe kilitle (150°) ve alarm çal
       servoAci = 150;
       tiltServo.write(servoAci);
       tone(buzzerPin, 2000, 60);
     } else {
+      // Tarama devam ediyor
       servoAci = 30;
       tiltServo.write(servoAci);
 
+      // Yaklaşan tehdit varsa uyarı sinyali ver
       if (alarmDurumu == 2) {
         tone(buzzerPin, 1350, 25);
       }
@@ -247,10 +281,12 @@ void loop() {
       }
     }
   } else {
+    // MANUEL MOD (Joystick + Bilgisayar Kontrolü)
     int joyX = analogRead(joyXPin);
     int joyY = analogRead(joyYPin);
     int joySW = digitalRead(joySWPin);
 
+    // Joystick X ekseni ile Step Motor Pan kontrolü
     if (joyX < 380 && taramaAdimi > -512) {
       int adim = -16;
       if (taramaAdimi + adim < -512) adim = -512 - taramaAdimi;
@@ -263,6 +299,7 @@ void loop() {
       taramaAdimi += adim;
     }
 
+    // Joystick Y ekseni ile Servo Tilt kontrolü
     if (!atesTetiklendi) {
       int yeniServoAci = map(joyY, 0, 1023, 20, 160);
       yeniServoAci = constrain(yeniServoAci, 20, 160);
@@ -270,11 +307,13 @@ void loop() {
         servoAci = yeniServoAci;
         tiltServo.write(servoAci);
       }
+      // Joystick oynatılırsa PC override'ı kaldır
       if (abs(joyY - 512) > 120) {
         pcServoOverride = false;
       }
     }
 
+    // Joystick SW Butonu (Ateş / Kilit)
     if (joySW == LOW) {
       atesTetiklendi = true;
       atesBitisZamani = millis() + 800;
@@ -287,6 +326,8 @@ void loop() {
     }
   }
 
+  // 6. Adımı 0-180 dereceye çevir ve seri porttan gönder
+  // Format: ACI,MESAFE,MOD,SERVO_ACI,ALARM_DURUMU
   int aci = map(taramaAdimi, -512, 512, 0, 180);
   aci = constrain(aci, 0, 180);
 
